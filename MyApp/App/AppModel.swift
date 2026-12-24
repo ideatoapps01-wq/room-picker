@@ -18,6 +18,14 @@ final class AppModel {
 
     /// The paywall sheet on Home.
     var isShowingPaywall = false
+    /// Show the paywall once the Result screen closes: the last free
+    /// reset was just finished, the moment the app's value is clearest.
+    private var paywallAfterClose = false
+    /// The streak including the reset just finished, for the Result screen.
+    private(set) var lastStreak = 0
+    /// Ask for an App Store rating when the Result screen closes.
+    private(set) var shouldRequestReview = false
+    private static let reviewAskedKey = "reviewRequested"
     /// Free resets left; kept here so SwiftUI updates when it changes.
     private(set) var freeResetsLeft = FreeResets.remaining
 
@@ -140,11 +148,6 @@ final class AppModel {
         let now = Date.now
         session.timer = now...now.addingTimeInterval(Self.resetLength)
         session.stage = .working
-        // The reset counts once its timer starts (subscribers aren't counted).
-        if !access.isSubscribed {
-            FreeResets.recordUse()
-            freeResetsLeft = FreeResets.remaining
-        }
         Task { await ReminderScheduler.scheduleTimeUp(at: now.addingTimeInterval(Self.resetLength)) }
     }
 
@@ -187,6 +190,28 @@ final class AppModel {
         finish()
     }
 
+    /// "Done" on the Result screen.
+    func closeResult() {
+        if !access.isSubscribed && freeResetsLeft == 0 {
+            paywallAfterClose = true
+        }
+        close()
+    }
+
+    /// The reset screen has gone; show the paywall if one is waiting.
+    func sessionDidDismiss() {
+        if paywallAfterClose {
+            paywallAfterClose = false
+            isShowingPaywall = true
+        }
+    }
+
+    /// Call after asking for a rating, so it's only asked once.
+    func didRequestReview() {
+        shouldRequestReview = false
+        UserDefaults.standard.set(true, forKey: Self.reviewAskedKey)
+    }
+
     /// Leaves the reset without saving (End, or Cancel before the timer).
     func close() {
         session?.findTask?.cancel()
@@ -212,6 +237,22 @@ final class AppModel {
             timeUsed: .seconds(Int(seconds.rounded())),
             date: .now
         )
+        // Only finished resets count, so ending early doesn't use one up
+        // (subscribers aren't counted).
+        if !access.isSubscribed {
+            FreeResets.recordUse()
+            freeResetsLeft = FreeResets.remaining
+        }
+
+        let earlier = store.records()
+        // Same streak as Home (plan-aware, or the daily streak without a plan).
+        lastStreak = Insights.planStreak(history: PlanStore.history,
+                                         resets: earlier.map { ($0.room, $0.finishedAt) } + [(room, result.date)])
+        // One rating request, after the second finished reset with an after photo.
+        let withAfter = earlier.filter { $0.afterFile != nil }.count + (result.after == nil ? 0 : 1)
+        shouldRequestReview = result.after != nil && withAfter >= 2
+            && !UserDefaults.standard.bool(forKey: Self.reviewAskedKey)
+
         lastResult = result
         session.stage = .result
         checkJobs(in: result, jobs: session.jobs.map(\.text))

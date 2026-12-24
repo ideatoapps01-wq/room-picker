@@ -58,7 +58,9 @@ struct ResetSessionView: View {
             case .result:
                 NavigationStack {
                     if let result = model.lastResult {
-                        ResultView(result: result, check: model.photoCheck, onDone: { model.close() })
+                        ResultView(result: result, check: model.photoCheck, streak: model.lastStreak,
+                                   onReminderSet: { Task { await model.refreshReminders() } },
+                                   onDone: { model.closeResult() })
                     }
                 }
             }

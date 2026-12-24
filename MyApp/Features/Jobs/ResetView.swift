@@ -93,7 +93,7 @@ struct ResetView: View {
                 .confirmationDialog("End this reset?", isPresented: $isConfirmingEnd, titleVisibility: .visible) {
                     Button("End Reset", role: .destructive) { onEnd() }
                 } message: {
-                    Text("Your ticks so far won't be saved.")
+                    Text("Your ticks so far won't be saved, and it won't use up a free reset.")
                 }
         }
         ToolbarItem(placement: .topBarTrailing) {

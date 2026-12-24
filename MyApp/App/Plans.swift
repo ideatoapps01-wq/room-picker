@@ -7,7 +7,8 @@ enum Plans {
     static let yearlyID = "com.ideatoapps.roomreset.plus.yearly"
     static let productIDs: Set<String> = [monthlyID, yearlyID]
 
-    /// Free room resets before the paywall. A reset counts when its timer starts.
+    /// Free room resets before the paywall. A reset counts when it's
+    /// finished, so ending one early doesn't use up a free reset.
     static let freeResets = 3
 
     /// Apple's standard licence agreement, which App Review accepts as terms of use.
@@ -15,15 +16,25 @@ enum Plans {
     /// OWNER TASK before release: host the privacy policy here (or change the link).
     static let privacyURL = URL(string: "https://ideatoapps01-wq.github.io/room-picker/privacy")!
 
-    static var paywall: PaywallContent {
+    /// The paywall. `outOfFreeResets` is true when it opens because the
+    /// free resets are used up; from Settings it uses a neutral message.
+    /// The features name ongoing value (App Review guideline 3.1.2), and
+    /// nothing that free users or phones without Apple Intelligence lack.
+    /// Any free trial is shown by the store view itself, only to people
+    /// who can get it.
+    static func paywall(outOfFreeResets: Bool) -> PaywallContent {
         PaywallContent(
             productIDs: productIDs,
-            title: "Keep resetting",
-            message: "You've used your free resets. Subscribe for unlimited ten-minute resets.",
+            title: "Make it a habit",
+            message: outOfFreeResets
+                ? "You've used your free resets. Keep going with ten minutes a day."
+                : "Ten minutes a day, one room at a time.",
             features: [
                 ("infinity", "Unlimited room resets"),
-                ("camera.viewfinder", "Jobs picked from your photo"),
-                ("lock", "Photos stay on your iPhone"),
+                ("flame", "Your streak and before and after history"),
+                ("calendar", "A weekly plan with rest days"),
+                ("bell", "A daily reminder for the room that's next"),
+                ("lock", "No account. Photos never leave your iPhone"),
             ],
             termsURL: termsURL,
             privacyURL: privacyURL
@@ -31,7 +42,7 @@ enum Plans {
     }
 }
 
-/// How many resets have been started without a subscription. Kept apart
+/// How many resets have been finished without a subscription. Kept apart
 /// from History, so deleting history doesn't give free resets back.
 enum FreeResets {
     private static let key = "freeResetsUsed"

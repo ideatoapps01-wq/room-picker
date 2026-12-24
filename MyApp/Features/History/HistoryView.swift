@@ -118,7 +118,8 @@ struct HistoryDetailView: View {
             guard let afterFile = record.afterFile,
                   let before = await PhotoStore.load(record.beforeFile),
                   let after = await PhotoStore.load(afterFile) else { return }
-            shareImage = ShareCard.render(before: before, after: after)
+            shareImage = ShareCard.render(before: before, after: after,
+                                         jobsDone: record.jobsDone, jobsTotal: record.jobsTotal)
         }
     }
 }

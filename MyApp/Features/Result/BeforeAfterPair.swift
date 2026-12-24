@@ -50,14 +50,22 @@ struct BeforeAfterPair: View {
 struct ShareCard: View {
     var before: UIImage
     var after: UIImage
+    var jobsDone: Int
+    var jobsTotal: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             BeforeAfterPair(before: before, after: after, cornerRadius: 32)
                 .frame(height: 900)
-            Text("Room Reset")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.black.opacity(0.6))
+            HStack(alignment: .firstTextBaseline) {
+                Text("A 10-minute reset · \(jobsDone) of \(jobsTotal) jobs")
+                    .font(.system(size: 34, weight: .semibold))
+                    .foregroundStyle(.black.opacity(0.8))
+                Spacer()
+                Text("Room Reset")
+                    .font(.system(size: 30, weight: .medium))
+                    .foregroundStyle(.black.opacity(0.5))
+            }
         }
         .padding(40)
         .frame(width: 1200)
@@ -67,8 +75,9 @@ struct ShareCard: View {
 
     /// Renders the card to an image for the share sheet.
     @MainActor
-    static func render(before: UIImage, after: UIImage) -> Image? {
-        let renderer = ImageRenderer(content: ShareCard(before: before, after: after))
+    static func render(before: UIImage, after: UIImage, jobsDone: Int, jobsTotal: Int) -> Image? {
+        let renderer = ImageRenderer(content: ShareCard(before: before, after: after,
+                                                        jobsDone: jobsDone, jobsTotal: jobsTotal))
         renderer.scale = 1
         guard let uiImage = renderer.uiImage else { return nil }
         return Image(uiImage: uiImage)

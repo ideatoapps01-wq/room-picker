@@ -1,12 +1,28 @@
 import SwiftUI
 
-/// Before and after side by side, jobs done and time used, plus Share.
+/// Before and after side by side, jobs done, time used and the streak,
+/// plus Share. After the first reset, offers the daily reminder once.
 struct ResultView: View {
     var result: ResetResult
     var check: PhotoCheck = .none
+    /// Days in a row, including this reset. 0 hides it.
+    var streak: Int = 0
+    /// Called after the reminder is turned on here, to schedule it.
+    var onReminderSet: () -> Void = {}
     var onDone: () -> Void
 
     @State private var shareImage: Image?
+
+    @AppStorage(ReminderScheduler.enabledKey) private var reminderOn = false
+    @AppStorage(ReminderScheduler.minutesKey) private var reminderMinutes = ReminderScheduler.defaultMinutes
+    /// The reminder offer is shown on one Result screen only.
+    @AppStorage("reminderOffered") private var reminderOffered = false
+    /// Keeps the offer on screen for this result after it's answered.
+    @State private var reminderOfferResult: ReminderOffer?
+
+    private enum ReminderOffer {
+        case asking, on, denied
+    }
 
     var body: some View {
         ScrollView {
@@ -25,7 +41,12 @@ struct ResultView: View {
                 HStack(alignment: .top, spacing: Theme.Spacing.xl) {
                     stat("Jobs ticked", value: Text("\(result.jobsDone) of \(result.jobsTotal)"))
                     stat("Time", value: Text(result.timeUsed, format: .units(allowed: [.minutes, .seconds], width: .abbreviated)))
+                    if streak > 0 {
+                        stat("Day streak", value: Text(streak, format: .number))
+                    }
                 }
+
+                reminderOffer
 
                 photoCheckView
 
@@ -36,8 +57,13 @@ struct ResultView: View {
         .safeAreaBar(edge: .bottom) { actions }
         .sensoryFeedback(.success, trigger: result.id)
         .task(id: result.id) {
+            if reminderOfferResult == nil && !reminderOffered && !reminderOn {
+                reminderOfferResult = .asking
+                reminderOffered = true
+            }
             if let after = result.after {
-                shareImage = ShareCard.render(before: result.before, after: after)
+                shareImage = ShareCard.render(before: result.before, after: after,
+                                               jobsDone: result.jobsDone, jobsTotal: result.jobsTotal)
             }
         }
     }
@@ -67,6 +93,52 @@ struct ResultView: View {
         case .failed:
             checkNote("Couldn't check the photos this time.")
         }
+    }
+
+    /// "Same time tomorrow?" with Remind Me and Not Now. The reminder is
+    /// the best way back into the app, and this is when it's wanted most.
+    @ViewBuilder
+    private var reminderOffer: some View {
+        switch reminderOfferResult {
+        case nil:
+            EmptyView()
+        case .asking:
+            VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                Label("Same time tomorrow?", systemImage: "bell")
+                    .font(.headline)
+                Text("A gentle reminder at \(Date.now, format: .dateTime.hour().minute()) each day. Skipped on days you've already done a reset.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                HStack(spacing: Theme.Spacing.s) {
+                    Button("Remind Me") {
+                        Task { await turnOnReminder() }
+                    }
+                    .buttonStyle(.glassProminent)
+                    Button("Not Now") {
+                        withAnimation { reminderOfferResult = nil }
+                    }
+                    .buttonStyle(.glass)
+                }
+                .controlSize(.large)
+            }
+            .transition(.opacity)
+        case .on:
+            checkNote("Reminder on. You can change the time in Settings.")
+        case .denied:
+            checkNote("Notifications are off for Room Reset. You can turn them on in Settings.")
+        }
+    }
+
+    private func turnOnReminder() async {
+        guard await ReminderScheduler.requestPermission() else {
+            withAnimation { reminderOfferResult = .denied }
+            return
+        }
+        let parts = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        reminderMinutes = (parts.hour ?? 18) * 60 + (parts.minute ?? 0)
+        reminderOn = true
+        onReminderSet()
+        withAnimation { reminderOfferResult = .on }
     }
 
     private func checkNote(_ text: LocalizedStringKey) -> some View {
@@ -121,6 +193,7 @@ struct ResultView: View {
         NavigationStack {
             ResultView(result: ResetResult(id: UUID(), room: .garage, before: photo, after: photo,
                                            jobsDone: 5, jobsTotal: 5, timeUsed: .seconds(432), date: .now),
+                       streak: 4,
                        onDone: {})
         }
     }

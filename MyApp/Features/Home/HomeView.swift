@@ -1,9 +1,11 @@
+import StoreKit
 import SwiftData
 import SwiftUI
 
 /// Home: what's up next, the streak, the last before/after, and one way in.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.requestReview) private var requestReview
     @Query(sort: \ResetRecord.finishedAt, order: .reverse) private var records: [ResetRecord]
     @AppStorage(MyRooms.key) private var myRoomsRaw = ""
     @AppStorage(PlanStore.key) private var planData = Data()
@@ -121,12 +123,23 @@ struct HomeView: View {
                 }
             }
         }
-        .fullScreenCover(item: $model.session) { session in
+        .fullScreenCover(item: $model.session, onDismiss: sessionDidDismiss) { session in
             ResetSessionView(session: session)
                 .environment(model)
         }
         .sheet(isPresented: $model.isShowingPaywall) {
-            PaywallView(content: Plans.paywall, access: model.access)
+            PaywallView(content: Plans.paywall(outOfFreeResets: !model.access.isSubscribed && model.freeResetsLeft == 0),
+                        access: model.access)
+        }
+    }
+
+    /// After a reset closes: the paywall if the last free reset was just
+    /// finished, otherwise the one-time rating request if it's due.
+    private func sessionDidDismiss() {
+        model.sessionDidDismiss()
+        if !model.isShowingPaywall && model.shouldRequestReview {
+            requestReview()
+            model.didRequestReview()
         }
     }
 
