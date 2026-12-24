@@ -1,8 +1,13 @@
+import SwiftData
 import SwiftUI
 
-/// Home: what's up next, the last before/after, and one way in.
+/// Home: what's up next, the streak, the last before/after, and one way in.
 struct HomeView: View {
     @Environment(AppModel.self) private var model
+    @Query(sort: \ResetRecord.finishedAt, order: .reverse) private var records: [ResetRecord]
+
+    private var streak: Int { Insights.streak(finishDates: records.map(\.finishedAt)) }
+    private var nextRoom: RoomType { Insights.suggestedRoom(resets: records.map { ($0.room, $0.finishedAt) }) }
 
     var body: some View {
         @Bindable var model = model
@@ -10,12 +15,21 @@ struct HomeView: View {
         NavigationStack {
             List {
                 Section("Up next") {
-                    UpNextRow(room: model.suggestedRoom)
+                    UpNextRow(room: nextRoom)
+                    if streak > 0 {
+                        StreakRow(days: streak, doneToday: Insights.didResetToday(finishDates: records.map(\.finishedAt)))
+                    }
                 }
 
-                if let last = model.lastResult {
-                    Section("Last reset") {
-                        LastResetRow(result: last)
+                if let last = records.first {
+                    Section {
+                        NavigationLink {
+                            HistoryDetailView(record: last)
+                        } label: {
+                            LastResetRow(record: last)
+                        }
+                    } header: {
+                        Text("Last reset")
                     }
                 } else {
                     Section {
@@ -30,6 +44,22 @@ struct HomeView: View {
                 }
             }
             .navigationTitle("Room Reset")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        HistoryView()
+                    } label: {
+                        Label("History", systemImage: "clock")
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        SettingsView()
+                    } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                }
+            }
             .safeAreaBar(edge: .bottom) {
                 PhotoSourceBar(onTakePhoto: { model.startWithCamera() },
                                onPicked: { model.start(with: $0) })
@@ -68,25 +98,48 @@ private struct UpNextRow: View {
 }
 
 private struct LastResetRow: View {
-    var result: ResetResult
+    var record: ResetRecord
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-            BeforeAfterPair(before: result.before, after: result.after, cornerRadius: 16)
-                .aspectRatio(result.after == nil ? 4 / 3 : 3 / 2, contentMode: .fit)
+            StoredPairView(record: record)
+                .aspectRatio(record.afterFile == nil ? 4 / 3 : 3 / 2, contentMode: .fit)
             HStack {
-                Text(result.room.title)
+                Text(record.room.title)
                     .font(.headline)
                 Spacer()
-                Text(result.date, format: .relative(presentation: .named))
+                Text(record.finishedAt.dayLabel)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Text("\(result.jobsDone) of \(result.jobsTotal) jobs done")
+            Text("\(record.jobsDone) of \(record.jobsTotal) jobs done")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }
         .padding(.vertical, Theme.Spacing.xs)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// "3 days in a row". Calm wording, no pressure.
+private struct StreakRow: View {
+    var days: Int
+    var doneToday: Bool
+
+    var body: some View {
+        Label {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("^[\(days) day](inflect: true) in a row")
+                    .font(.headline)
+                Text(doneToday ? "Done for today." : "One reset today keeps it going.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        } icon: {
+            Image(systemName: "calendar")
+                .foregroundStyle(Theme.accent)
+        }
+        .frame(minHeight: 44)
         .accessibilityElement(children: .combine)
     }
 }
@@ -110,10 +163,19 @@ private struct HowItWorksRow: View {
 
 #Preview("Home · First launch") {
     HomeView()
-        .environment(AppModel())
+        .environment(AppModel.preview)
 }
 
-#Preview("Home · After a reset") {
-    HomeView()
-        .environment(AppModel.previewWithResult)
+#Preview("Home · With history") {
+    @Previewable @State var model: AppModel?
+    Group {
+        if let model {
+            HomeView()
+                .environment(model)
+                .modelContainer(model.store.container)
+        } else {
+            ProgressView()
+        }
+    }
+    .task { model = await AppModel.previewWithHistory() }
 }

@@ -219,3 +219,14 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
   - The simulator on this Mac (macOS 26.6) can't read images (missing model files), so photo quality must be tested on an iPhone. See PHOTO-TESTS.md.
   - The debug flag `-forceChecklist` forces the no-AI path.
 - **Minimum iOS version: iOS 27** (owner, December 23, 2026). There's one code path and no checks for older iOS versions. iPhones that run iOS 27 but don't support Apple Intelligence get the full checklist path.
+- **History, streak and reminder (phase 4, December 23, 2026):**
+  - Resets are saved in a local SwiftData store with a versioned schema (`SchemaV1`) and a migration plan. CloudKit sync is off.
+  - Photos are JPEG files in Application Support, with complete file protection. The folder is excluded from iCloud Backup, so photos stay on this iPhone only. Deleting a reset deletes its photos.
+  - The streak counts days in a row with at least one reset. Today doesn't break the streak until it's over.
+  - "Up next" is the room not reset for the longest (rooms never tried come first).
+  - The daily reminder is off by default. Permission is asked only when the user turns it on.
+    - It is scheduled as one-off notifications for the next 7 days, topped up every time the app opens.
+    - If a reset is already done today, today's reminder is skipped.
+  - The time-up notification fires only if permission was already given.
+  - Settings has "Delete All Photos and History".
+  - The debug flag `-inMemoryStore` starts with empty, unsaved history (for UI tests).

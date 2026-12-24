@@ -1,23 +1,29 @@
 import UIKit
 
-/// Runs the reset flow. Everything lives in memory for now;
-/// history, streak and saving to disk arrive in phase 4.
+/// Runs the reset flow and saves finished resets to `ResetStore`.
 @Observable
 final class AppModel {
     /// The reset in progress, shown full screen over Home.
     var session: ResetSession?
-    /// The most recent finished reset, shown on Home.
+    /// The reset just finished, shown on the Result screen.
     private(set) var lastResult: ResetResult?
 
-    /// Jobs used in the last few resets, so new resets avoid repeats.
-    private var recentJobs: [String] = []
-    private var lastReset: [RoomType: Date] = [:]
+    let store: ResetStore
 
     static let resetLength: TimeInterval = 10 * 60
 
+    init(store: ResetStore) {
+        self.store = store
+    }
+
+    /// Jobs used in the last few resets, so new resets avoid repeats.
+    private var recentJobs: [String] {
+        Insights.recentJobs(store.records().map(\.jobTexts))
+    }
+
     /// The room not reset for the longest, or one never tried.
     var suggestedRoom: RoomType {
-        RoomType.allCases.min { (lastReset[$0] ?? .distantPast) < (lastReset[$1] ?? .distantPast) } ?? .kitchen
+        Insights.suggestedRoom(resets: store.records().map { ($0.room, $0.finishedAt) })
     }
 
     private let suggester = JobSuggester()
@@ -86,6 +92,7 @@ final class AppModel {
         let now = Date.now
         session.timer = now...now.addingTimeInterval(Self.resetLength)
         session.stage = .working
+        Task { await ReminderScheduler.scheduleTimeUp(at: now.addingTimeInterval(Self.resetLength)) }
     }
 
     // MARK: Working
@@ -105,6 +112,7 @@ final class AppModel {
         guard let session else { return }
         session.stoppedAt = .now
         session.stage = .after
+        ReminderScheduler.cancelTimeUp()
     }
 
     // MARK: Finishing
@@ -130,6 +138,7 @@ final class AppModel {
     func close() {
         session?.findTask?.cancel()
         session = nil
+        ReminderScheduler.cancelTimeUp()
     }
 
     private func finish() {
@@ -138,7 +147,7 @@ final class AppModel {
         let stopped = min(session.stoppedAt ?? .now, timer.upperBound)
         let seconds = max(0, stopped.timeIntervalSince(timer.lowerBound))
 
-        lastResult = ResetResult(
+        let result = ResetResult(
             id: session.id,
             room: room,
             before: before,
@@ -148,22 +157,57 @@ final class AppModel {
             timeUsed: .seconds(Int(seconds.rounded())),
             date: .now
         )
-        lastReset[room] = .now
-        recentJobs = Array((session.jobs.map(\.text) + recentJobs).prefix(15))
+        lastResult = result
         session.stage = .result
+
+        let jobTexts = session.jobs.map(\.text)
+        let source = session.source
+        Task {
+            await store.save(result, startedAt: timer.lowerBound, jobTexts: jobTexts, source: source)
+            await refreshReminders()
+        }
+    }
+
+    // MARK: History and reminders
+
+    func delete(_ record: ResetRecord) {
+        store.delete(record)
+        Task { await refreshReminders() }
+    }
+
+    func deleteAll() {
+        store.deleteAll()
+        Task { await refreshReminders() }
+    }
+
+    /// Reschedules the next 7 days of reminders from current settings.
+    func refreshReminders() async {
+        let defaults = UserDefaults.standard
+        let records = store.records()
+        await ReminderScheduler.reschedule(
+            enabled: defaults.bool(forKey: ReminderScheduler.enabledKey),
+            minutes: defaults.object(forKey: ReminderScheduler.minutesKey) as? Int ?? ReminderScheduler.defaultMinutes,
+            nextRoom: suggestedRoom,
+            didResetToday: Insights.didResetToday(finishDates: records.map(\.finishedAt))
+        )
     }
 }
 
 #if DEBUG
 extension AppModel {
-    /// A model with one finished reset, for previews.
-    static var previewWithResult: AppModel {
-        let model = AppModel()
-        if let photo = UIImage(named: "SampleRoom") {
-            model.lastResult = ResetResult(
-                id: UUID(), room: .garage, before: photo, after: photo,
-                jobsDone: 5, jobsTotal: 5, timeUsed: .seconds(432), date: .now
-            )
+    /// An empty in-memory model, for previews.
+    static var preview: AppModel { AppModel(store: ResetStore(inMemory: true)) }
+
+    /// An in-memory model with a few saved resets, for previews.
+    static func previewWithHistory() async -> AppModel {
+        let model = preview
+        guard let photo = UIImage(named: "SampleRoom") else { return model }
+        let calendar = Calendar.current
+        for (offset, room) in [(0, RoomType.garage), (1, .kitchen), (2, .desk)] {
+            let date = calendar.date(byAdding: .day, value: -offset, to: .now) ?? .now
+            let result = ResetResult(id: UUID(), room: room, before: photo, after: offset == 2 ? nil : photo,
+                                     jobsDone: 5 - offset, jobsTotal: 5, timeUsed: .seconds(432), date: date)
+            await model.store.save(result, startedAt: date, jobTexts: Checklist.pick(for: room).map(\.text), source: .checklist)
         }
         return model
     }

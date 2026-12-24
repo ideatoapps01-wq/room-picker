@@ -6,6 +6,8 @@ struct BeforeAfterPair: View {
     var before: UIImage
     var after: UIImage?
     var cornerRadius: CGFloat = 24
+    /// Off for small thumbnails, where the captions can't fit.
+    var showsCaptions = true
 
     var body: some View {
         HStack(spacing: 3) {
@@ -31,12 +33,14 @@ struct BeforeAfterPair: View {
             }
             .clipped()
             .overlay(alignment: .bottomLeading) {
-                Text(caption)
-                    .font(.caption.bold())
-                    .padding(.horizontal, Theme.Spacing.s)
-                    .padding(.vertical, Theme.Spacing.xs)
-                    .background(.regularMaterial, in: .capsule)
-                    .padding(Theme.Spacing.s)
+                if showsCaptions {
+                    Text(caption)
+                        .font(.caption.bold())
+                        .padding(.horizontal, Theme.Spacing.s)
+                        .padding(.vertical, Theme.Spacing.xs)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(Theme.Spacing.s)
+                }
             }
     }
 }

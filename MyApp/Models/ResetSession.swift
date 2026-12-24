@@ -43,7 +43,7 @@ final class ResetSession: Identifiable {
     }
 }
 
-enum JobSource {
+nonisolated enum JobSource {
     /// Jobs suggested from the photo by the on-device model.
     case photo
     /// Jobs picked from the built-in checklist.
