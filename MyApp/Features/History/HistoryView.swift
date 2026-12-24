@@ -35,9 +35,18 @@ struct HistoryView: View {
 private struct HistoryRow: View {
     var record: ResetRecord
     @ScaledMetric(relativeTo: .body) private var thumbHeight: CGFloat = 64
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Thumbnail beside the text normally; above it at accessibility
+    /// sizes, where the scaled thumbnail leaves too little room for text.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.m))
+    }
 
     var body: some View {
-        HStack(spacing: Theme.Spacing.m) {
+        layout {
             StoredPairView(record: record, cornerRadius: 10, showsCaptions: false)
                 .frame(width: thumbHeight * (record.afterFile == nil ? 0.75 : 1.5), height: thumbHeight)
                 // Same slot width for every row so the text lines up.

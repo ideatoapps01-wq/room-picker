@@ -16,7 +16,15 @@ struct RoomPickerView: View {
 
     @ScaledMetric(relativeTo: .headline) private var tileHeight: CGFloat = 92
 
-    private let columns = [GridItem(.adaptive(minimum: 150), spacing: Theme.Spacing.s)]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Two or more columns normally. One column at accessibility text
+    /// sizes, so names like "Bathroom" aren't hyphenated mid-word.
+    private var columns: [GridItem] {
+        dynamicTypeSize.isAccessibilitySize
+            ? [GridItem(.flexible())]
+            : [GridItem(.adaptive(minimum: 150), spacing: Theme.Spacing.s)]
+    }
 
     var body: some View {
         ScrollView {

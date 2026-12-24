@@ -41,7 +41,12 @@ struct SettingsView: View {
                 NavigationLink {
                     MyRoomsView()
                 } label: {
-                    LabeledContent("My Rooms", value: MyRooms.decode(myRoomsRaw).count, format: .number)
+                    // With an icon, like Weekly Plan above, so the two rows line up.
+                    LabeledContent {
+                        Text(MyRooms.decode(myRoomsRaw).count, format: .number)
+                    } label: {
+                        Label("My Rooms", systemImage: "house")
+                    }
                 }
             } footer: {
                 Text("Up next and the daily reminder only suggest the rooms you pick.")

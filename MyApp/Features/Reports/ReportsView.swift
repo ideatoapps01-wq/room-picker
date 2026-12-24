@@ -21,6 +21,9 @@ struct ReportsView: View {
 
     private let calendar = Calendar.current
 
+    /// Grows with Dynamic Type so the bars keep room under larger axis labels.
+    @ScaledMetric(relativeTo: .caption) private var chartHeight: CGFloat = 180
+
     private var interval: DateInterval {
         let reference = calendar.date(byAdding: period.component, value: offset, to: .now) ?? .now
         return calendar.dateInterval(of: period.component, for: reference) ?? DateInterval(start: .now, duration: 0)
@@ -87,7 +90,7 @@ struct ReportsView: View {
                 Section {
                     Headline(report: report)
                     DayChart(period: period, allDays: periodDays, results: report.days)
-                        .frame(height: 180)
+                        .frame(height: chartHeight)
                         .padding(.vertical, Theme.Spacing.s)
                 }
 
@@ -127,19 +130,30 @@ struct ReportsView: View {
             .pickerStyle(.segmented)
 
             HStack {
-                Button("Earlier", systemImage: "chevron.left") { offset -= 1 }
-                    .labelStyle(.iconOnly)
+                periodButton("Earlier", systemImage: "chevron.left") { offset -= 1 }
                 Spacer()
                 Text(periodTitle)
                     .font(.headline)
                     .monospacedDigit()
+                    .multilineTextAlignment(.center)
                 Spacer()
-                Button("Later", systemImage: "chevron.right") { offset += 1 }
-                    .labelStyle(.iconOnly)
+                periodButton("Later", systemImage: "chevron.right") { offset += 1 }
                     .disabled(offset >= 0)
             }
             .buttonStyle(.borderless)
             .frame(minHeight: 44)
+        }
+    }
+
+    /// Icon-only chevron with a full 44pt tap target (the bare symbol is
+    /// only about 20pt wide). The title is still read by VoiceOver.
+    private func periodButton(_ title: LocalizedStringKey, systemImage: String,
+                              action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
         }
     }
 

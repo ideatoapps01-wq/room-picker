@@ -87,6 +87,9 @@ struct PhotoSourceBar: View {
         }
         // Same height for both buttons (the glass styles pad differently).
         .fixedSize(horizontal: false, vertical: true)
+        // Still large, but stops "Take Photo" wrapping onto two lines and
+        // covering the list at the biggest accessibility sizes.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
         .disabled(isLoading)

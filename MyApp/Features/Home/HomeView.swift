@@ -238,7 +238,7 @@ struct HomeView: View {
             }
         } label: {
             Label("Choose Another Room", systemImage: "arrow.left.arrow.right")
-                .frame(minHeight: 44, alignment: .leading)
+                .frame(minHeight: Theme.minTapSize, alignment: .leading)
         }
     }
 
@@ -284,13 +284,20 @@ private struct UpNextRow: View {
     var room: RoomType
     var showsChevron = false
 
+    /// Fixed (scaled) icon slot so room names line up from row to row,
+    /// whatever the symbol's width.
+    @ScaledMetric(relativeTo: .title2) private var iconWidth: CGFloat = 32
+
     var body: some View {
         HStack(spacing: Theme.Spacing.m) {
             Image(systemName: room.symbolName)
                 .font(.title2)
                 .foregroundStyle(Theme.accent)
-                .frame(minWidth: 32)
+                .frame(width: min(iconWidth, 44))
                 .accessibilityHidden(true)
+                // The icon is decoration; at accessibility sizes the
+                // room name needs the width more.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             VStack(alignment: .leading, spacing: 2) {
                 Text(room.title)
                     .font(.headline)
@@ -337,20 +344,25 @@ private struct LastResetRow: View {
     }
 }
 
-/// "3 days in a row". Calm wording, no pressure.
 /// One of today's planned rooms: tap to start, or ✓ Done.
 private struct PlannedRoomRow: View {
     var room: RoomType
     var isDone: Bool
     var showsChevron: Bool
 
+    /// Same icon slot as `UpNextRow`, so the names line up.
+    @ScaledMetric(relativeTo: .title2) private var iconWidth: CGFloat = 32
+
     var body: some View {
         HStack(spacing: Theme.Spacing.m) {
             Image(systemName: room.symbolName)
                 .font(.title2)
                 .foregroundStyle(Theme.accent)
-                .frame(minWidth: 32)
+                .frame(width: min(iconWidth, 44))
                 .accessibilityHidden(true)
+                // The icon is decoration; at accessibility sizes the
+                // room name needs the width more.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             VStack(alignment: .leading, spacing: 2) {
                 Text(room.title)
                     .font(.headline)
@@ -377,6 +389,7 @@ private struct PlannedRoomRow: View {
     }
 }
 
+/// "3 days in a row". Calm wording, no pressure.
 private struct StreakRow: View {
     var days: Int
     var note: LocalizedStringKey

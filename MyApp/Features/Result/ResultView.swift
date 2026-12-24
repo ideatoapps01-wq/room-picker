@@ -12,6 +12,21 @@ struct ResultView: View {
     var onDone: () -> Void
 
     @State private var shareImage: Image?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    /// Side by side normally; stacked at accessibility text sizes, where
+    /// side-by-side buttons and stats break words mid-way on small iPhones.
+    private var rowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.m))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.xl))
+    }
+
+    private var buttonRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Theme.Spacing.s))
+            : AnyLayout(HStackLayout(spacing: Theme.Spacing.s))
+    }
 
     @AppStorage(ReminderScheduler.enabledKey) private var reminderOn = false
     @AppStorage(ReminderScheduler.minutesKey) private var reminderMinutes = ReminderScheduler.defaultMinutes
@@ -38,7 +53,7 @@ struct ResultView: View {
                     .aspectRatio(result.after == nil ? 3 / 4 : 3 / 2, contentMode: .fit)
                     .frame(maxWidth: .infinity)
 
-                HStack(alignment: .top, spacing: Theme.Spacing.xl) {
+                rowLayout {
                     stat("Jobs ticked", value: Text("\(result.jobsDone) of \(result.jobsTotal)"))
                     stat("Time", value: Text(result.timeUsed, format: .units(allowed: [.minutes, .seconds], width: .abbreviated)))
                     if streak > 0 {
@@ -109,7 +124,7 @@ struct ResultView: View {
                 Text("A gentle reminder at \(Date.now, format: .dateTime.hour().minute()) each day. Skipped on days you've already done a reset.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                HStack(spacing: Theme.Spacing.s) {
+                buttonRowLayout {
                     Button("Remind Me") {
                         Task { await turnOnReminder() }
                     }
@@ -161,7 +176,7 @@ struct ResultView: View {
     }
 
     private var actions: some View {
-        HStack(spacing: Theme.Spacing.s) {
+        buttonRowLayout {
             if let shareImage {
                 ShareLink(item: shareImage, preview: SharePreview("Before and after", image: shareImage)) {
                     Label("Share", systemImage: "square.and.arrow.up")
