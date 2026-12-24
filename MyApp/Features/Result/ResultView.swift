@@ -63,7 +63,7 @@ struct ResultView: View {
             Button {
                 onDone()
             } label: {
-                Label("Done", systemImage: "checkmark")
+                Text("Done")
                     .font(.headline)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }

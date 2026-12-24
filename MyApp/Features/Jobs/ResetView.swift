@@ -46,7 +46,7 @@ struct ResetView: View {
         .toolbar { toolbarContent }
         // safeAreaBar (not safeAreaInset) so the list blurs under the button.
         .safeAreaBar(edge: .bottom) {
-            FinishButton(isShown: isFinished) { onFinish() }
+            FinishButton(isReady: isFinished) { onFinish() }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: doneCount) { old, new in new > old }
         .sensoryFeedback(.success, trigger: allDone) { _, new in new }
@@ -58,6 +58,9 @@ struct ResetView: View {
     private var checklist: some View {
         ForEach($jobs) { $job in
             JobRow(job: $job)
+                // JobRow already guarantees a 56pt tap height; trim the
+                // list's own padding so all five fit above the button.
+                .listRowInsets(.vertical, Theme.Spacing.xs)
                 .listRowSeparator(job.id == jobs.last?.id ? .hidden : .visible, edges: .bottom)
                 .listRowSeparator(.hidden, edges: .top)
                 .swipeActions(edge: .trailing) {

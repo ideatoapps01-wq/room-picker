@@ -28,7 +28,7 @@ struct JobRow: View {
                     // Line the separator up with the text, like Reminders.
                     .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
             }
-            .padding(.vertical, Theme.Spacing.s)
+            .padding(.vertical, Theme.Spacing.xs)
             .frame(minHeight: Theme.minTapSize)
             .contentShape(.rect)
         }

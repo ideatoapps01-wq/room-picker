@@ -45,33 +45,45 @@ struct ResetSummary: View {
     }
 }
 
-/// The main action at the bottom. Appears only once it's needed.
+/// The main action at the bottom, always visible.
+/// Before every job is ticked it's a quiet "Finish Early"; once all are
+/// done (or time is up) it becomes the green "Take After Photo".
 struct FinishButton: View {
-    var isShown: Bool
+    /// True when every job is ticked or the time is up.
+    var isReady: Bool
     var action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button {
-            action()
-        } label: {
-            Label("Take After Photo", systemImage: "camera.fill")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
+        Group {
+            if isReady {
+                Button {
+                    action()
+                } label: {
+                    Label("Take After Photo", systemImage: "camera.fill")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .transition(.blurReplace)
+            } else {
+                Button {
+                    action()
+                } label: {
+                    Label("Finish Early", systemImage: "flag.checkered")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                .accessibilityHint("Skips the rest and goes to the after photo.")
+                .transition(.blurReplace)
+            }
         }
-        .buttonStyle(.glassProminent)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
         .padding(.horizontal, Theme.Spacing.m)
         .padding(.bottom, Theme.Spacing.s)
-        .opacity(isShown ? 1 : 0)
-        // Slide up only when motion is allowed; otherwise just fade.
-        .offset(y: isShown || reduceMotion ? 0 : 40)
-        .disabled(!isShown)
-        // While hidden, let taps fall through to the last row underneath.
-        .allowsHitTesting(isShown)
-        .accessibilityHidden(!isShown)
-        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.25), value: isShown)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(duration: 0.4, bounce: 0.2), value: isReady)
     }
 }
