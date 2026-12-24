@@ -1,6 +1,6 @@
 import UIKit
 
-/// Runs the reset flow. Everything lives in memory in phase 2;
+/// Runs the reset flow. Everything lives in memory for now;
 /// history, streak and saving to disk arrive in phase 4.
 @Observable
 final class AppModel {
@@ -20,30 +20,69 @@ final class AppModel {
         RoomType.allCases.min { (lastReset[$0] ?? .distantPast) < (lastReset[$1] ?? .distantPast) } ?? .kitchen
     }
 
+    private let suggester = JobSuggester()
+
     // MARK: Starting
 
-    /// Opens the camera for the before photo.
+    /// Opens the camera for the before photo, and gets the model ready
+    /// while the user frames the shot.
     func startWithCamera() {
+        suggester.prewarm()
         session = ResetSession(stage: .capture)
     }
 
     /// Starts a reset from a photo the user already has.
     func start(with photo: UIImage) {
-        session = ResetSession(stage: .pickRoom, before: photo)
+        session = ResetSession(stage: .findingJobs, before: photo)
+        findJobs()
     }
 
     /// Camera returned the before photo.
     func setBefore(_ photo: UIImage) {
-        guard let session else { return }
-        session.before = photo
-        session.stage = .pickRoom
+        session?.before = photo
+        findJobs()
     }
 
-    /// Room chosen: pick five jobs and start the 10 minutes.
+    /// Asks the on-device model for jobs. Phones without it, and any
+    /// failure or slow answer, go to the room picker instead.
+    private func findJobs() {
+        guard let session, let photo = session.before else { return }
+        guard suggester.isAvailable else {
+            session.stage = .pickRoom
+            return
+        }
+        session.stage = .findingJobs
+        let recent = Set(recentJobs)
+        session.findTask = Task {
+            let suggestion = await suggester.suggest(for: photo, avoiding: recent)
+            // Ignore late answers if the user moved on.
+            guard !Task.isCancelled, self.session === session, session.stage == .findingJobs else { return }
+            if let suggestion {
+                begin(room: suggestion.room, jobs: suggestion.jobs, source: .photo)
+            } else {
+                session.notice = "Let's use a quick list instead."
+                session.stage = .pickRoom
+            }
+        }
+    }
+
+    /// "Use a quick list" tapped while the model is working.
+    func useChecklistInstead() {
+        session?.findTask?.cancel()
+        session?.stage = .pickRoom
+    }
+
+    /// Room chosen: pick five jobs from the checklist.
     func choose(_ room: RoomType) {
+        begin(room: room, jobs: Checklist.pick(for: room, avoiding: Set(recentJobs)), source: .checklist)
+    }
+
+    /// Shows the jobs and starts the 10 minutes.
+    private func begin(room: RoomType, jobs: [Job], source: JobSource) {
         guard let session else { return }
         session.room = room
-        session.jobs = Checklist.pick(for: room, avoiding: Set(recentJobs))
+        session.jobs = jobs
+        session.source = source
         let now = Date.now
         session.timer = now...now.addingTimeInterval(Self.resetLength)
         session.stage = .working
@@ -89,6 +128,7 @@ final class AppModel {
 
     /// Leaves the reset without saving (End, or Cancel before the timer).
     func close() {
+        session?.findTask?.cancel()
         session = nil
     }
 

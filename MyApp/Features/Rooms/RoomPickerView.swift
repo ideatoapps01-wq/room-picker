@@ -5,6 +5,8 @@ import SwiftUI
 struct RoomPickerView: View {
     var photo: UIImage?
     var suggested: RoomType
+    /// Optional note, e.g. when the photo step fell back to this list.
+    var notice: LocalizedStringResource? = nil
     var onPick: (RoomType) -> Void
     var onCancel: () -> Void
 
@@ -18,6 +20,11 @@ struct RoomPickerView: View {
                 ResetHeader(photo: photo.map { Image(uiImage: $0) })
 
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    if let notice {
+                        Text(notice)
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.secondary)
+                    }
                     Text("Which room is this?")
                         .font(.largeTitle.bold())
                     Text("You'll get five quick jobs for it.")

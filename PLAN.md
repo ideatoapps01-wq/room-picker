@@ -211,4 +211,11 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
 - **Bundle ID for development: `com.ideatoapps.roomreset.dev`**, signed with the owner's personal team (December 23, 2026). Before release, switch to the wife's team with a new release bundle ID that she registers, so the IDs don't conflict.
 - **iPhone and iPad only** (December 23, 2026). Mac and Vision Pro were removed from the target so the app can use the camera and UIKit directly.
 - **Testing without a camera:** in debug builds only, launching with `-useSamplePhoto` makes "Take Photo" use the bundled sample photo. Used by the simulator checks and, later, the UI tests. It isn't in release builds.
+- **Photo to jobs (phase 3, December 23, 2026):** built with `SystemLanguageModel` only (on device, no Private Cloud Compute).
+  - The app uses the photo step only when the model is available, can read images (`.vision`) and supports the language.
+  - It prewarms the model while the camera is open.
+  - After 15 seconds, or on any error, it falls back to the room picker with "Let's use a quick list instead."
+  - Every suggested job goes through `JobSafety`, and anything unsafe is replaced from the checklist.
+  - The simulator on this Mac (macOS 26.6) can't read images (missing model files), so photo quality must be tested on an iPhone. See PHOTO-TESTS.md.
+  - The debug flag `-forceChecklist` forces the no-AI path.
 - **Minimum iOS version: iOS 27** (owner, December 23, 2026). There's one code path and no checks for older iOS versions. iPhones that run iOS 27 but don't support Apple Intelligence get the full checklist path.

@@ -14,9 +14,17 @@ struct ResetSessionView: View {
                 CameraPicker(onPick: { model.setBefore($0) }, onCancel: { model.close() })
                     .ignoresSafeArea()
 
+            case .findingJobs:
+                NavigationStack {
+                    FindingJobsView(photo: session.before,
+                                    onUseList: { model.useChecklistInstead() },
+                                    onCancel: { model.close() })
+                }
+
             case .pickRoom:
                 NavigationStack {
                     RoomPickerView(photo: session.before, suggested: model.suggestedRoom,
+                                   notice: session.notice,
                                    onPick: { model.choose($0) }, onCancel: { model.close() })
                 }
 
