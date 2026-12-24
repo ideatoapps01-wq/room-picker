@@ -42,9 +42,10 @@ final class AppModel {
         Insights.recentJobs(store.records().map(\.jobTexts))
     }
 
-    /// The room not reset for the longest, or one never tried.
+    /// Among the user's rooms, the one not reset for the longest.
     var suggestedRoom: RoomType {
-        Insights.suggestedRoom(resets: store.records().map { ($0.room, $0.finishedAt) })
+        Insights.suggestedRoom(resets: store.records().map { ($0.room, $0.finishedAt) },
+                               among: MyRooms.current)
     }
 
     private let suggester = JobSuggester()
@@ -54,16 +55,17 @@ final class AppModel {
 
     /// Opens the camera for the before photo, and gets the model ready
     /// while the user frames the shot.
-    func startWithCamera() {
+    /// `room` is set when started from "Up next", so no room picker.
+    func startWithCamera(room: RoomType? = nil) {
         guard checkCanStart() else { return }
         suggester.prewarm()
-        session = ResetSession(stage: .capture)
+        session = ResetSession(stage: .capture, preferredRoom: room)
     }
 
     /// Starts a reset from a photo the user already has.
-    func start(with photo: UIImage) {
+    func start(with photo: UIImage, room: RoomType? = nil) {
         guard checkCanStart() else { return }
-        session = ResetSession(stage: .findingJobs, before: photo)
+        session = ResetSession(stage: .findingJobs, before: photo, preferredRoom: room)
         findJobs()
     }
 
@@ -85,7 +87,7 @@ final class AppModel {
     private func findJobs() {
         guard let session, let photo = session.before else { return }
         guard suggester.isAvailable else {
-            session.stage = .pickRoom
+            if let room = session.preferredRoom { choose(room) } else { session.stage = .pickRoom }
             return
         }
         session.stage = .findingJobs
@@ -95,7 +97,10 @@ final class AppModel {
             // Ignore late answers if the user moved on.
             guard !Task.isCancelled, self.session === session, session.stage == .findingJobs else { return }
             if let suggestion {
-                begin(room: suggestion.room, jobs: suggestion.jobs, source: .photo)
+                // A room chosen from "Up next" wins over the model's guess.
+                begin(room: session.preferredRoom ?? suggestion.room, jobs: suggestion.jobs, source: .photo)
+            } else if let room = session.preferredRoom {
+                choose(room)
             } else {
                 session.notice = "Let's use a quick list instead."
                 session.stage = .pickRoom
@@ -106,7 +111,7 @@ final class AppModel {
     /// "Use a quick list" tapped while the model is working.
     func useChecklistInstead() {
         session?.findTask?.cancel()
-        session?.stage = .pickRoom
+        if let room = session?.preferredRoom { choose(room) } else { session?.stage = .pickRoom }
     }
 
     /// Room chosen: pick five jobs from the checklist.

@@ -253,3 +253,8 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
     - No Apple Intelligence: "Checking jobs from photos needs Apple Intelligence on this iPhone."
     - Failed or slow (over 25 seconds): "Couldn't check the photos this time."
   - Runs on the device only. The check isn't saved to History yet.
+- **My Rooms and tap-to-start Up next (owner, December 23, 2026):**
+  - Settings › My Rooms lets the user tick the rooms they have. At least one stays ticked; all 8 by default.
+  - "Up next" and the daily reminder only suggest ticked rooms.
+  - Tapping Up next starts a reset for that room: photo first, then jobs. The room picker is skipped.
+  - With AI, the jobs come from the photo, but the chosen room wins over the model's guess. Without AI, or if the AI step fails, the room's checklist is used.

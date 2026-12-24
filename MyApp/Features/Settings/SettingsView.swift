@@ -9,6 +9,7 @@ struct SettingsView: View {
 
     @AppStorage(ReminderScheduler.enabledKey) private var reminderOn = false
     @AppStorage(ReminderScheduler.minutesKey) private var reminderMinutes = ReminderScheduler.defaultMinutes
+    @AppStorage(MyRooms.key) private var myRoomsRaw = ""
 
     @State private var isDenied = false
     @State private var isConfirmingDelete = false
@@ -30,6 +31,16 @@ struct SettingsView: View {
     var body: some View {
         Form {
             subscriptionSection
+
+            Section {
+                NavigationLink {
+                    MyRoomsView()
+                } label: {
+                    LabeledContent("My Rooms", value: MyRooms.decode(myRoomsRaw).count, format: .number)
+                }
+            } footer: {
+                Text("Up next and the daily reminder only suggest the rooms you pick.")
+            }
 
             Section {
                 Toggle("Daily Reminder", isOn: $reminderOn)
@@ -92,6 +103,10 @@ struct SettingsView: View {
             }
         }
         .onChange(of: reminderMinutes) {
+            Task { await refresh() }
+        }
+        .onChange(of: myRoomsRaw) {
+            // The reminder names the next room.
             Task { await refresh() }
         }
         .task {

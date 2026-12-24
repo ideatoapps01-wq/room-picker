@@ -26,13 +26,15 @@ nonisolated enum Insights {
         finishDates.contains { calendar.isDate($0, inSameDayAs: now) }
     }
 
-    /// The room never reset, or the one reset longest ago.
-    static func suggestedRoom(resets: [(room: RoomType, date: Date)]) -> RoomType {
+    /// Among the user's rooms: one never reset, or the one reset longest ago.
+    static func suggestedRoom(resets: [(room: RoomType, date: Date)],
+                              among rooms: [RoomType] = RoomType.allCases) -> RoomType {
         var last: [RoomType: Date] = [:]
         for reset in resets where reset.date > (last[reset.room] ?? .distantPast) {
             last[reset.room] = reset.date
         }
-        return RoomType.allCases.min { (last[$0] ?? .distantPast) < (last[$1] ?? .distantPast) } ?? .kitchen
+        let candidates = rooms.isEmpty ? RoomType.allCases : rooms
+        return candidates.min { (last[$0] ?? .distantPast) < (last[$1] ?? .distantPast) } ?? .kitchen
     }
 
     /// Job texts from the most recent resets, newest first.

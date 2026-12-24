@@ -25,6 +25,8 @@ final class ResetSession: Identifiable {
     var before: UIImage?
     var after: UIImage?
     var room: RoomType?
+    /// Set when the reset was started from "Up next": the room is already chosen.
+    var preferredRoom: RoomType?
     var jobs: [Job] = []
     /// Start and planned end of the 10 minutes.
     var timer: ClosedRange<Date>?
@@ -37,9 +39,10 @@ final class ResetSession: Identifiable {
     /// The running photo-to-jobs request, so it can be cancelled.
     @ObservationIgnored var findTask: Task<Void, Never>?
 
-    init(stage: Stage, before: UIImage? = nil) {
+    init(stage: Stage, before: UIImage? = nil, preferredRoom: RoomType? = nil) {
         self.stage = stage
         self.before = before
+        self.preferredRoom = preferredRoom
     }
 }
 

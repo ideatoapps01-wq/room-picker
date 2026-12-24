@@ -23,7 +23,7 @@ struct ResetSessionView: View {
 
             case .pickRoom:
                 NavigationStack {
-                    RoomPickerView(photo: session.before, suggested: model.suggestedRoom,
+                    RoomPickerView(photo: session.before, suggested: session.preferredRoom ?? model.suggestedRoom,
                                    notice: session.notice,
                                    onPick: { model.choose($0) }, onCancel: { model.close() })
                 }

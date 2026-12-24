@@ -5,9 +5,25 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \ResetRecord.finishedAt, order: .reverse) private var records: [ResetRecord]
+    @AppStorage(MyRooms.key) private var myRoomsRaw = ""
 
     private var streak: Int { Insights.streak(finishDates: records.map(\.finishedAt)) }
-    private var nextRoom: RoomType { Insights.suggestedRoom(resets: records.map { ($0.room, $0.finishedAt) }) }
+    private var nextRoom: RoomType {
+        Insights.suggestedRoom(resets: records.map { ($0.room, $0.finishedAt) }, among: MyRooms.decode(myRoomsRaw))
+    }
+
+    /// Up next starts a reset for that room: photo first, then its jobs.
+    private var canStartFromUpNext: Bool {
+        PhotoSource.isCameraAvailable || PhotoSource.samplePhoto != nil
+    }
+
+    private func startUpNext() {
+        if let sample = PhotoSource.samplePhoto {
+            model.start(with: sample, room: nextRoom)
+        } else {
+            model.startWithCamera(room: nextRoom)
+        }
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -15,7 +31,16 @@ struct HomeView: View {
         NavigationStack {
             List {
                 Section {
-                    UpNextRow(room: nextRoom)
+                    if canStartFromUpNext {
+                        Button(action: startUpNext) {
+                            UpNextRow(room: nextRoom, showsChevron: true)
+                        }
+                        // Normal text colors; only the room icon stays green.
+                        .tint(.primary)
+                        .accessibilityHint("Takes a photo and starts a reset for this room")
+                    } else {
+                        UpNextRow(room: nextRoom)
+                    }
                     if streak > 0 {
                         StreakRow(days: streak, doneToday: Insights.didResetToday(finishDates: records.map(\.finishedAt)))
                     }
@@ -122,6 +147,7 @@ private struct SeePlansBar: View {
 
 private struct UpNextRow: View {
     var room: RoomType
+    var showsChevron = false
 
     var body: some View {
         HStack(spacing: Theme.Spacing.m) {
@@ -137,8 +163,17 @@ private struct UpNextRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+            .foregroundStyle(.primary)
+            if showsChevron {
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
         }
         .frame(minHeight: Theme.minTapSize)
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }
