@@ -209,4 +209,6 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
 ## 11. Decisions made
 
 - **Bundle ID for development: `com.ideatoapps.roomreset.dev`**, signed with the owner's personal team (December 23, 2026). Before release, switch to the wife's team with a new release bundle ID that she registers, so the IDs don't conflict.
+- **iPhone and iPad only** (December 23, 2026). Mac and Vision Pro were removed from the target so the app can use the camera and UIKit directly.
+- **Testing without a camera:** in debug builds only, launching with `-useSamplePhoto` makes "Take Photo" use the bundled sample photo. Used by the simulator checks and, later, the UI tests. It isn't in release builds.
 - **Minimum iOS version: iOS 27** (owner, December 23, 2026). There's one code path and no checks for older iOS versions. iPhones that run iOS 27 but don't support Apple Intelligence get the full checklist path.

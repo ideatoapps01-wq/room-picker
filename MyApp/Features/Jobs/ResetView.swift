@@ -24,14 +24,22 @@ struct ResetView: View {
 
     var body: some View {
         // A plain List gives native separators and reliable swipe actions.
-        List {
-            ResetHeader(photo: photo)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-            ResetSummary(room: room, doneCount: doneCount, total: jobs.count)
-                .listRowInsets(.top, Theme.Spacing.l)
-                .listRowSeparator(.hidden)
-            checklist
+        ScrollViewReader { proxy in
+            List {
+                ResetHeader(photo: photo)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                ResetSummary(room: room, doneCount: doneCount, total: jobs.count)
+                    .listRowInsets(.top, Theme.Spacing.l)
+                    .listRowSeparator(.hidden)
+                checklist
+            }
+            // When the finish button slides in, bring the last job out
+            // from under it.
+            .onChange(of: isFinished) { _, finished in
+                guard finished, let last = jobs.last?.id else { return }
+                withAnimation(.snappy) { proxy.scrollTo(last, anchor: .bottom) }
+            }
         }
         .listStyle(.plain)
         .ignoresSafeArea(edges: .top)
