@@ -1,12 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// The result screen's note about what visibly improved.
-enum ChangeNote: Equatable {
-    case none
-    case looking
-    case found([String])
-}
 
 /// Runs the reset flow and saves finished resets to `ResetStore`.
 @Observable
@@ -15,9 +9,9 @@ final class AppModel {
     var session: ResetSession?
     /// The reset just finished, shown on the Result screen.
     private(set) var lastResult: ResetResult?
-    /// The kind "what changed" note for the result screen.
-    private(set) var changeNote: ChangeNote = .none
-    private var noteTask: Task<Void, Never>?
+    /// The per-job photo check for the result screen.
+    private(set) var photoCheck: PhotoCheck = .none
+    private var checkTask: Task<Void, Never>?
 
     let store: ResetStore
     let access = SubscriptionAccess(productIDs: Plans.productIDs)
@@ -54,7 +48,7 @@ final class AppModel {
     }
 
     private let suggester = JobSuggester()
-    private let noticer = ChangeNoticer()
+    private let checker = JobChecker()
 
     // MARK: Starting
 
@@ -179,8 +173,8 @@ final class AppModel {
     /// Leaves the reset without saving (End, or Cancel before the timer).
     func close() {
         session?.findTask?.cancel()
-        noteTask?.cancel()
-        changeNote = .none
+        checkTask?.cancel()
+        photoCheck = .none
         session = nil
         ReminderScheduler.cancelTimeUp()
     }
@@ -203,7 +197,7 @@ final class AppModel {
         )
         lastResult = result
         session.stage = .result
-        lookForChanges(in: result, jobs: session.jobs.map(\.text))
+        checkJobs(in: result, jobs: session.jobs.map(\.text))
 
         let jobTexts = session.jobs.map(\.text)
         let source = session.source
@@ -213,19 +207,22 @@ final class AppModel {
         }
     }
 
-    /// Asks the on-device model what visibly improved. Shows nothing on
-    /// phones without it, without an after photo, or if it's unsure.
-    private func lookForChanges(in result: ResetResult, jobs: [String]) {
-        noteTask?.cancel()
-        guard let after = result.after, noticer.isAvailable else {
-            changeNote = .none
+    /// Asks the on-device model which jobs look done in the after photo.
+    private func checkJobs(in result: ResetResult, jobs: [String]) {
+        checkTask?.cancel()
+        guard let after = result.after else {
+            photoCheck = .none
             return
         }
-        changeNote = .looking
-        noteTask = Task {
-            let lines = await noticer.notice(before: result.before, after: after, jobs: jobs)
+        guard checker.isAvailable else {
+            photoCheck = .unavailable
+            return
+        }
+        photoCheck = .checking
+        checkTask = Task {
+            let check = await checker.check(before: result.before, after: after, jobs: jobs)
             guard !Task.isCancelled, lastResult?.id == result.id else { return }
-            withAnimation { changeNote = lines.map(ChangeNote.found) ?? .none }
+            withAnimation { photoCheck = check ?? .failed }
         }
     }
 

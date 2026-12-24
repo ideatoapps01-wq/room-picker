@@ -243,11 +243,13 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
   - **Settings:** shows the free resets left or "Active", See Plans or Manage Subscription, and Restore Purchases, plus links to the Terms of Use and the Privacy Policy.
   - **Terms of Use:** Apple's standard licence agreement. **Owner task:** host the privacy policy at the URL in `Plans.swift`, or give us another URL.
   - **Testing:** `RoomReset.storekit` (local StoreKit testing) is attached to the shared MyApp scheme. In debug builds, launching with `-resetFreeUses` gives the 3 free resets back. To undo a test purchase, use Xcode › Debug › StoreKit › Manage Transactions.
-- **"What changed" note on the result screen (owner, December 23, 2026):**
-  - The owner noticed the result screen didn't react to the photos, so we added this note.
-  - When there's an after photo and the on-device model can read images, it compares the before and after photos and shows one or two warm lines, e.g. "The desk surface is clear now."
-  - It only ever praises. It never grades the jobs and never says something wasn't done.
-  - If the model says the photos show different spots or nothing looks tidier, or if it's slow (over 15 seconds) or unavailable, nothing extra is shown.
-  - Every line passes a kindness filter (`ChangeNoticer.isKind`) first.
-  - It runs on the device only (no Private Cloud Compute). The note isn't saved to History.
-  - The ticks remain the user's own: the app trusts them.
+- **Photo check on the result screen (owner, December 23, 2026):**
+  - When there's an after photo, the on-device model compares the before and after photos and marks each job "Looks done", "Not done yet" or "Can't tell from the photo". Above the list: "3 of 5 look done in your after photo".
+  - The owner chose per-job checking over a praise-only note.
+  - The wording stays neutral (never "you didn't"). The model is told to answer "can't tell" unless it's sure, because jobs like wiping don't show in a photo.
+  - The user's own ticks still count as "Jobs ticked". The check sits alongside them and doesn't change the score, the streak or History.
+  - Other messages, instead of the list:
+    - Different spots: "These photos look like different spots…"
+    - No Apple Intelligence: "Checking jobs from photos needs Apple Intelligence on this iPhone."
+    - Failed or slow (over 25 seconds): "Couldn't check the photos this time."
+  - Runs on the device only. The check isn't saved to History yet.
