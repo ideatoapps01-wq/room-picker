@@ -126,9 +126,11 @@ struct DayPlanView: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         PlannerView()
             .environment(AppModel.preview)
     }
 }
+#endif

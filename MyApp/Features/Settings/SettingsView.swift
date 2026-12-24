@@ -185,9 +185,11 @@ private extension Bundle {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         SettingsView()
             .environment(AppModel.preview)
     }
 }
+#endif

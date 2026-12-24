@@ -394,6 +394,7 @@ private struct DayLineRow: View {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         ReportsView()
@@ -419,3 +420,4 @@ private struct DayLineRow: View {
         model = await AppModel.previewWithHistory()
     }
 }
+#endif

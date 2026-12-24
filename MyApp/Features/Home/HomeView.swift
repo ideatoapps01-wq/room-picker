@@ -429,6 +429,7 @@ private struct HowItWorksRow: View {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Home · First launch") {
     HomeView()
         .environment(AppModel.preview)
@@ -447,3 +448,4 @@ private struct HowItWorksRow: View {
     }
     .task { model = await AppModel.previewWithHistory() }
 }
+#endif
