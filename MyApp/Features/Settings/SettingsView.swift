@@ -14,6 +14,8 @@ struct SettingsView: View {
     @State private var isConfirmingDelete = false
     @State private var isManagingSubscription = false
     @State private var isRestoring = false
+    /// When the next reminder fires, shown under the toggle.
+    @State private var nextReminder: Date?
 
     private var reminderTime: Binding<Date> {
         Binding {
@@ -46,6 +48,8 @@ struct SettingsView: View {
                             }
                         }
                     }
+                } else if reminderOn, let nextReminder {
+                    Text("Next reminder: \(nextReminder.reminderLabel). Skipped on days you've already done a reset.")
                 } else {
                     Text("One gentle nudge a day. Skipped on days you've already done a reset.")
                 }
@@ -84,16 +88,26 @@ struct SettingsView: View {
                     isDenied = !allowed
                     if !allowed { reminderOn = false }
                 }
-                await model.refreshReminders()
+                await refresh()
             }
         }
         .onChange(of: reminderMinutes) {
-            Task { await model.refreshReminders() }
+            Task { await refresh() }
+        }
+        .task {
+            // Notifications may have been turned off in iOS Settings since.
+            if reminderOn { isDenied = !(await ReminderScheduler.isAuthorized()) }
+            await refresh()
         }
     }
 }
 
 private extension SettingsView {
+    func refresh() async {
+        await model.refreshReminders()
+        nextReminder = await ReminderScheduler.nextReminder()
+    }
+
     @ViewBuilder
     var subscriptionSection: some View {
         @Bindable var model = model
@@ -124,6 +138,17 @@ private extension SettingsView {
         } header: {
             Text("Subscription")
         }
+    }
+}
+
+private extension Date {
+    /// "today at 6:00 PM", "tomorrow at 6:00 PM", or "Friday at 6:00 PM".
+    var reminderLabel: String {
+        let calendar = Calendar.current
+        let time = formatted(date: .omitted, time: .shortened)
+        if calendar.isDateInToday(self) { return String(localized: "today at \(time)") }
+        if calendar.isDateInTomorrow(self) { return String(localized: "tomorrow at \(time)") }
+        return String(localized: "\(formatted(.dateTime.weekday(.wide))) at \(time)")
     }
 }
 

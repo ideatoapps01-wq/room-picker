@@ -72,7 +72,33 @@ enum ReminderScheduler {
         try? await center.add(request)
     }
 
+    /// When the next daily reminder will fire, if one is scheduled.
+    static func nextReminder() async -> Date? {
+        await center.pendingNotificationRequests()
+            .filter { $0.identifier.hasPrefix(dailyPrefix) }
+            .compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() }
+            .min()
+    }
+
     static func cancelTimeUp() {
         center.removePendingNotificationRequests(withIdentifiers: [timerID])
+    }
+}
+
+/// Lets reminders and the time-up nudge show as banners even while
+/// Room Reset is open. Without this, iOS hides them in the foreground.
+final class NotificationPresenter: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = NotificationPresenter()
+
+    /// Call once at launch. The center keeps a weak reference, so
+    /// `shared` keeps it alive.
+    static func install() {
+        UNUserNotificationCenter.current().delegate = shared
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification) async
+        -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
     }
 }
