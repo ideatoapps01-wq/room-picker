@@ -8,8 +8,19 @@ struct HomeView: View {
     @AppStorage(MyRooms.key) private var myRoomsRaw = ""
 
     private var streak: Int { Insights.streak(finishDates: records.map(\.finishedAt)) }
+    /// A room the user picked with "Choose Another Room", until they start.
+    @State private var chosenRoom: RoomType?
+
+    private var myRooms: [RoomType] { MyRooms.decode(myRoomsRaw) }
+
+    private var suggestedRoom: RoomType {
+        Insights.suggestedRoom(resets: records.map { ($0.room, $0.finishedAt) }, among: myRooms)
+    }
+
+    /// The room shown in Up next: the user's pick, or the suggestion.
     private var nextRoom: RoomType {
-        Insights.suggestedRoom(resets: records.map { ($0.room, $0.finishedAt) }, among: MyRooms.decode(myRoomsRaw))
+        if let chosenRoom, myRooms.contains(chosenRoom) { return chosenRoom }
+        return suggestedRoom
     }
 
     /// Up next starts a reset for that room: photo first, then its jobs.
@@ -18,10 +29,12 @@ struct HomeView: View {
     }
 
     private func startUpNext() {
+        let room = nextRoom
+        chosenRoom = nil
         if let sample = PhotoSource.samplePhoto {
-            model.start(with: sample, room: nextRoom)
+            model.start(with: sample, room: room)
         } else {
-            model.startWithCamera(room: nextRoom)
+            model.startWithCamera(room: room)
         }
     }
 
@@ -40,6 +53,9 @@ struct HomeView: View {
                         .accessibilityHint("Takes a photo and starts a reset for this room")
                     } else {
                         UpNextRow(room: nextRoom)
+                    }
+                    if myRooms.count > 1 {
+                        chooseRoomMenu
                     }
                     if streak > 0 {
                         StreakRow(days: streak, doneToday: Insights.didResetToday(finishDates: records.map(\.finishedAt)))
@@ -104,6 +120,25 @@ struct HomeView: View {
         }
         .sheet(isPresented: $model.isShowingPaywall) {
             PaywallView(content: Plans.paywall, access: model.access)
+        }
+    }
+
+    /// Switch Up next to any of the user's rooms, then tap Up next to start.
+    private var chooseRoomMenu: some View {
+        Menu {
+            Picker("Room", selection: Binding(get: { nextRoom }, set: { chosenRoom = $0 })) {
+                ForEach(myRooms) { room in
+                    Label {
+                        Text(room.title)
+                    } icon: {
+                        Image(systemName: room.symbolName)
+                    }
+                    .tag(room)
+                }
+            }
+        } label: {
+            Label("Choose Another Room", systemImage: "arrow.left.arrow.right")
+                .frame(minHeight: 44, alignment: .leading)
         }
     }
 
