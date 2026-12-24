@@ -17,6 +17,9 @@ struct ContentView: View {
                 guard phase == .active else { return }
                 Task { await model.refreshReminders() }
             }
+            // Subscription status at launch, then renewals, refunds and
+            // purchases from other devices for as long as the app runs.
+            .task { await model.access.observe() }
     }
 }
 

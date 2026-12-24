@@ -9,11 +9,27 @@ final class AppModel {
     private(set) var lastResult: ResetResult?
 
     let store: ResetStore
+    let access = SubscriptionAccess(productIDs: Plans.productIDs)
+
+    /// The paywall sheet on Home.
+    var isShowingPaywall = false
+    /// Free resets left; kept here so SwiftUI updates when it changes.
+    private(set) var freeResetsLeft = FreeResets.remaining
+
+    /// Subscribed, or still has free resets. While StoreKit hasn't
+    /// answered yet, don't block anyone.
+    var canStartReset: Bool {
+        access.isSubscribed || freeResetsLeft > 0 || !access.hasChecked
+    }
 
     static let resetLength: TimeInterval = 10 * 60
 
     init(store: ResetStore) {
+        #if DEBUG
+        FreeResets.resetIfRequested()
+        #endif
         self.store = store
+        freeResetsLeft = FreeResets.remaining
     }
 
     /// Jobs used in the last few resets, so new resets avoid repeats.
@@ -33,14 +49,23 @@ final class AppModel {
     /// Opens the camera for the before photo, and gets the model ready
     /// while the user frames the shot.
     func startWithCamera() {
+        guard checkCanStart() else { return }
         suggester.prewarm()
         session = ResetSession(stage: .capture)
     }
 
     /// Starts a reset from a photo the user already has.
     func start(with photo: UIImage) {
+        guard checkCanStart() else { return }
         session = ResetSession(stage: .findingJobs, before: photo)
         findJobs()
+    }
+
+    /// Shows the paywall instead of starting when the free resets are used up.
+    func checkCanStart() -> Bool {
+        if canStartReset { return true }
+        isShowingPaywall = true
+        return false
     }
 
     /// Camera returned the before photo.
@@ -92,6 +117,11 @@ final class AppModel {
         let now = Date.now
         session.timer = now...now.addingTimeInterval(Self.resetLength)
         session.stage = .working
+        // The reset counts once its timer starts (subscribers aren't counted).
+        if !access.isSubscribed {
+            FreeResets.recordUse()
+            freeResetsLeft = FreeResets.remaining
+        }
         Task { await ReminderScheduler.scheduleTimeUp(at: now.addingTimeInterval(Self.resetLength)) }
     }
 

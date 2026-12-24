@@ -230,3 +230,16 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
   - The time-up notification fires only if permission was already given.
   - Settings has "Delete All Photos and History".
   - The debug flag `-inMemoryStore` starts with empty, unsaved history (for UI tests).
+- **Paywall (phase 5, December 23, 2026):**
+  - Two auto-renewing subscriptions in one group, "Room Reset Plus":
+    - `com.ideatoapps.roomreset.plus.yearly` at $29.99
+    - `com.ideatoapps.roomreset.plus.monthly` at $4.99
+    - App Store Connect must use these exact IDs.
+  - Uses Apple's `SubscriptionStoreView`, loaded by product ID so the subscription group ID isn't needed.
+  - Status comes from `Transaction.currentEntitlements` at launch and from `Transaction.updates` while the app runs.
+  - The reusable parts are in `MyApp/Paywall/`. The app-specific setup (IDs, links, the free limit of 3) is in `App/Plans.swift`.
+  - **Free resets:** a reset counts when its timer starts, even if it's ended early. The count is kept apart from History, so deleting history doesn't give resets back. Reinstalling the app does reset it (no server in version 1).
+  - **Out of free resets:** Home replaces the photo buttons with "See Plans". History and Settings still work.
+  - **Settings:** shows the free resets left or "Active", See Plans or Manage Subscription, and Restore Purchases, plus links to the Terms of Use and the Privacy Policy.
+  - **Terms of Use:** Apple's standard licence agreement. **Owner task:** host the privacy policy at the URL in `Plans.swift`, or give us another URL.
+  - **Testing:** `RoomReset.storekit` (local StoreKit testing) is attached to the shared MyApp scheme. In debug builds, launching with `-resetFreeUses` gives the 3 free resets back. To undo a test purchase, use Xcode › Debug › StoreKit › Manage Transactions.

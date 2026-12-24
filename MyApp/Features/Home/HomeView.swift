@@ -14,11 +14,15 @@ struct HomeView: View {
 
         NavigationStack {
             List {
-                Section("Up next") {
+                Section {
                     UpNextRow(room: nextRoom)
                     if streak > 0 {
                         StreakRow(days: streak, doneToday: Insights.didResetToday(finishDates: records.map(\.finishedAt)))
                     }
+                } header: {
+                    Text("Up next")
+                } footer: {
+                    freeResetsNote
                 }
 
                 if let last = records.first {
@@ -61,14 +65,56 @@ struct HomeView: View {
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                PhotoSourceBar(onTakePhoto: { model.startWithCamera() },
-                               onPicked: { model.start(with: $0) })
+                if model.canStartReset {
+                    PhotoSourceBar(onTakePhoto: { model.startWithCamera() },
+                                   onPicked: { model.start(with: $0) })
+                } else {
+                    SeePlansBar { model.isShowingPaywall = true }
+                }
             }
         }
         .fullScreenCover(item: $model.session) { session in
             ResetSessionView(session: session)
                 .environment(model)
         }
+        .sheet(isPresented: $model.isShowingPaywall) {
+            PaywallView(content: Plans.paywall, access: model.access)
+        }
+    }
+
+    /// "2 free resets left", only for people without a subscription.
+    @ViewBuilder
+    private var freeResetsNote: some View {
+        if model.access.hasChecked && !model.access.isSubscribed {
+            if model.freeResetsLeft == 1 {
+                Text("1 free reset left.")
+            } else if model.freeResetsLeft > 1 {
+                // Spelled out: automatic grammar agreement gets "free reset" wrong.
+                Text("\(model.freeResetsLeft) free resets left.")
+            } else {
+                Text("You've used your free resets. Your history is still here.")
+            }
+        }
+    }
+}
+
+// MARK: - Bars
+
+/// Replaces the photo buttons once the free resets are used up.
+private struct SeePlansBar: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("See Plans")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.glassProminent)
+        .buttonBorderShape(.capsule)
+        .controlSize(.large)
+        .padding(.horizontal, Theme.Spacing.m)
+        .padding(.bottom, Theme.Spacing.s)
     }
 }
 

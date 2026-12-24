@@ -1,8 +1,8 @@
+import StoreKit
 import SwiftUI
 import UIKit
 
-/// Daily reminder, privacy, and "Delete all photos and history".
-/// Subscription status and restore arrive with the paywall in phase 5.
+/// Subscription, daily reminder, privacy, and "Delete all photos and history".
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -12,6 +12,8 @@ struct SettingsView: View {
 
     @State private var isDenied = false
     @State private var isConfirmingDelete = false
+    @State private var isManagingSubscription = false
+    @State private var isRestoring = false
 
     private var reminderTime: Binding<Date> {
         Binding {
@@ -25,6 +27,8 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            subscriptionSection
+
             Section {
                 Toggle("Daily Reminder", isOn: $reminderOn)
                 if reminderOn {
@@ -65,9 +69,12 @@ struct SettingsView: View {
             }
 
             Section {
+                Link("Terms of Use", destination: Plans.termsURL)
+                Link("Privacy Policy", destination: Plans.privacyURL)
                 LabeledContent("Version", value: Bundle.main.appVersion)
             }
         }
+        .manageSubscriptionsSheet(isPresented: $isManagingSubscription)
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: reminderOn) { _, isOn in
@@ -82,6 +89,40 @@ struct SettingsView: View {
         }
         .onChange(of: reminderMinutes) {
             Task { await model.refreshReminders() }
+        }
+    }
+}
+
+private extension SettingsView {
+    @ViewBuilder
+    var subscriptionSection: some View {
+        @Bindable var model = model
+        Section {
+            if model.access.isSubscribed {
+                LabeledContent("Room Reset Plus", value: String(localized: "Active"))
+                Button("Manage Subscription") { isManagingSubscription = true }
+            } else {
+                LabeledContent("Free resets left", value: model.freeResetsLeft, format: .number)
+                Button("See Plans") { model.isShowingPaywall = true }
+            }
+            Button {
+                Task {
+                    isRestoring = true
+                    await model.access.restore()
+                    isRestoring = false
+                }
+            } label: {
+                HStack {
+                    Text("Restore Purchases")
+                    if isRestoring {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(isRestoring)
+        } header: {
+            Text("Subscription")
         }
     }
 }
