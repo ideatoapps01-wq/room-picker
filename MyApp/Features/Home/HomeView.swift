@@ -6,8 +6,22 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Query(sort: \ResetRecord.finishedAt, order: .reverse) private var records: [ResetRecord]
     @AppStorage(MyRooms.key) private var myRoomsRaw = ""
+    @AppStorage(PlanStore.key) private var planData = Data()
 
-    private var streak: Int { Insights.streak(finishDates: records.map(\.finishedAt)) }
+    private var resets: [(room: RoomType, date: Date)] { records.map { ($0.room, $0.finishedAt) } }
+    private var history: PlanHistory { PlanStore.decode(planData) }
+    private var hasPlan: Bool { !history.current.isEmpty }
+    private var today: DayResult { Insights.dayResult(on: .now, history: history, resets: resets) }
+    private var streak: Int { Insights.planStreak(history: history, resets: resets) }
+
+    /// The line under the streak.
+    private var streakNote: LocalizedStringKey {
+        guard hasPlan else {
+            return Insights.didResetToday(finishDates: resets.map(\.date)) ? "Done for today." : "One reset today keeps it going."
+        }
+        if !today.isPlanned { return "Rest day today. Your streak is safe." }
+        return today.isComplete ? "Today's plan is done." : "Finish today's plan to keep it going."
+    }
     /// A room the user picked with "Choose Another Room", until they start.
     @State private var chosenRoom: RoomType?
 
@@ -29,7 +43,10 @@ struct HomeView: View {
     }
 
     private func startUpNext() {
-        let room = nextRoom
+        start(nextRoom)
+    }
+
+    private func start(_ room: RoomType) {
         chosenRoom = nil
         if let sample = PhotoSource.samplePhoto {
             model.start(with: sample, room: room)
@@ -43,27 +60,10 @@ struct HomeView: View {
 
         NavigationStack {
             List {
-                Section {
-                    if canStartFromUpNext {
-                        Button(action: startUpNext) {
-                            UpNextRow(room: nextRoom, showsChevron: true)
-                        }
-                        // Normal text colors; only the room icon stays green.
-                        .tint(.primary)
-                        .accessibilityHint("Takes a photo and starts a reset for this room")
-                    } else {
-                        UpNextRow(room: nextRoom)
-                    }
-                    if myRooms.count > 1 {
-                        chooseRoomMenu
-                    }
-                    if streak > 0 {
-                        StreakRow(days: streak, doneToday: Insights.didResetToday(finishDates: records.map(\.finishedAt)))
-                    }
-                } header: {
-                    Text("Up next")
-                } footer: {
-                    freeResetsNote
+                if hasPlan {
+                    todaySection
+                } else {
+                    upNextSection
                 }
 
                 if let last = records.first {
@@ -90,6 +90,13 @@ struct HomeView: View {
             }
             .navigationTitle("Room Reset")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        ReportsView()
+                    } label: {
+                        Label("Reports", systemImage: "chart.bar")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     NavigationLink {
                         HistoryView()
@@ -120,6 +127,86 @@ struct HomeView: View {
         }
         .sheet(isPresented: $model.isShowingPaywall) {
             PaywallView(content: Plans.paywall, access: model.access)
+        }
+    }
+
+    // MARK: Sections
+
+    /// Without a weekly plan: one suggested room.
+    private var upNextSection: some View {
+        Section {
+            if canStartFromUpNext {
+                Button(action: startUpNext) {
+                    UpNextRow(room: nextRoom, showsChevron: true)
+                }
+                // Normal text colors; only the room icon stays green.
+                .tint(.primary)
+                .accessibilityHint("Takes a photo and starts a reset for this room")
+            } else {
+                UpNextRow(room: nextRoom)
+            }
+            if myRooms.count > 1 {
+                chooseRoomMenu
+            }
+            if streak > 0 {
+                StreakRow(days: streak, note: streakNote)
+            }
+            NavigationLink {
+                PlannerView()
+            } label: {
+                Label("Plan Your Week", systemImage: "calendar.badge.plus")
+            }
+        } header: {
+            Text("Up next")
+        } footer: {
+            freeResetsNote
+        }
+    }
+
+    /// With a weekly plan: today's rooms, each tappable until it's done.
+    private var todaySection: some View {
+        let today = today
+        return Section {
+            if today.isPlanned {
+                ForEach(today.planned) { room in
+                    let done = today.resetRooms.contains(room)
+                    if done || !canStartFromUpNext {
+                        PlannedRoomRow(room: room, isDone: done, showsChevron: false)
+                    } else {
+                        Button { start(room) } label: {
+                            PlannedRoomRow(room: room, isDone: false, showsChevron: true)
+                        }
+                        .tint(.primary)
+                        .accessibilityHint("Takes a photo and starts a reset for this room")
+                    }
+                }
+            } else {
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rest day")
+                            .font(.headline)
+                        Text("Nothing planned today. A quick reset still counts as extra.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: "leaf")
+                        .foregroundStyle(Theme.accent)
+                }
+                .frame(minHeight: Theme.minTapSize)
+            }
+            if streak > 0 {
+                StreakRow(days: streak, note: streakNote)
+            }
+            NavigationLink {
+                PlannerView()
+            } label: {
+                Label("Edit Weekly Plan", systemImage: "calendar")
+            }
+        } header: {
+            Text("Today")
+        } footer: {
+            freeResetsNote
         }
     }
 
@@ -238,16 +325,55 @@ private struct LastResetRow: View {
 }
 
 /// "3 days in a row". Calm wording, no pressure.
+/// One of today's planned rooms: tap to start, or ✓ Done.
+private struct PlannedRoomRow: View {
+    var room: RoomType
+    var isDone: Bool
+    var showsChevron: Bool
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.m) {
+            Image(systemName: room.symbolName)
+                .font(.title2)
+                .foregroundStyle(Theme.accent)
+                .frame(minWidth: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(room.title)
+                    .font(.headline)
+                Text(isDone ? "Done today" : "5 quick jobs · 10 minutes")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if isDone {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            } else if showsChevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: Theme.minTapSize)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct StreakRow: View {
     var days: Int
-    var doneToday: Bool
+    var note: LocalizedStringKey
 
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text("^[\(days) day](inflect: true) in a row")
                     .font(.headline)
-                Text(doneToday ? "Done for today." : "One reset today keeps it going.")
+                Text(note)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

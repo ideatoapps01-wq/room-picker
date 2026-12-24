@@ -1,7 +1,7 @@
 import Foundation
 
 /// The kinds of room the app knows about. Used by the no-AI checklist path.
-nonisolated enum RoomType: String, CaseIterable, Identifiable {
+nonisolated enum RoomType: String, CaseIterable, Identifiable, Codable {
     case kitchen, bedroom, bathroom, livingRoom, desk, garage, entryway, laundry
 
     var id: String { rawValue }

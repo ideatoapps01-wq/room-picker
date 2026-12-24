@@ -27,28 +27,27 @@ enum ReminderScheduler {
         return status == .authorized || status == .provisional
     }
 
-    /// Replaces the next 7 days of reminders.
-    static func reschedule(enabled: Bool, minutes: Int, nextRoom: RoomType, didResetToday: Bool,
+    /// Replaces the next 7 days of reminders. `messages` maps a day
+    /// offset (0 = today … 6) to the reminder text; days without a
+    /// message get no reminder.
+    static func reschedule(enabled: Bool, minutes: Int, messages: [Int: String],
                            now: Date = .now, calendar: Calendar = .current) async {
         let pending = await center.pendingNotificationRequests()
         center.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { $0.hasPrefix(dailyPrefix) })
 
         guard enabled, await isAuthorized() else { return }
 
-        let content = UNMutableNotificationContent()
-        content.title = String(localized: "Room Reset")
-        // About the room, never about losing a streak (PLAN.md §9a).
-        let room = String(localized: nextRoom.title).lowercased()
-        content.body = String(localized: "Got 10 minutes? Your \(room) is up next.")
-        content.sound = .default
-
         let today = calendar.startOfDay(for: now)
         for offset in 0..<7 {
-            if offset == 0 && didResetToday { continue }
-            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+            guard let body = messages[offset],
+                  let day = calendar.date(byAdding: .day, value: offset, to: today),
                   // Set the clock time directly so daylight-saving days stay right.
                   let fire = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
                   fire > now else { continue }
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "Room Reset")
+            content.body = body
+            content.sound = .default
             let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: fire)
             let id = dailyPrefix + fire.formatted(.iso8601.year().month().day())
             let request = UNNotificationRequest(identifier: id, content: content,

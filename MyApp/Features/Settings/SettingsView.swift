@@ -34,6 +34,11 @@ struct SettingsView: View {
 
             Section {
                 NavigationLink {
+                    PlannerView()
+                } label: {
+                    Label("Weekly Plan", systemImage: "calendar")
+                }
+                NavigationLink {
                     MyRoomsView()
                 } label: {
                     LabeledContent("My Rooms", value: MyRooms.decode(myRoomsRaw).count, format: .number)

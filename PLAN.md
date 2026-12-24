@@ -262,3 +262,15 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
   - With Apple Intelligence, "Take Photo" now always shows "Which room is this?". The room guessed from the photo is filled in green with a check mark.
   - Tapping any room continues with the jobs from the photo.
   - Resets started from Up next skip this screen, because the room is already chosen.
+- **Weekly plan, plan streak and reports (owner, December 23, 2026):**
+  - Home › Plan Your Week (or Settings › Weekly Plan): for each weekday, the user picks which of My Rooms to reset. Days with no rooms are rest days.
+  - Home shows a "Today" section with each planned room. Tap a room to start a reset for it; done rooms show a check.
+  - **Reminders:** with a plan, they come only on planned days and name the rooms still to do today ("Today's plan: kitchen and desk. Got 10 minutes?"). Without a plan, the daily "Up next" reminder stays as before.
+  - **Streak:** with a plan, it counts planned days where every planned room was reset. Rest days don't break it, and today doesn't break it until the day is over. Without a plan, it's the daily streak as before.
+  - **Plan history:** editing the plan doesn't rewrite the past. Each change is kept from the day it was made, and days before the first plan show as "Before your plan".
+  - **Reports** (chart button on Home) show any week or month:
+    - "X of Y planned resets done", planned days fully done, and extra resets.
+    - A bar chart of Done / Not done by day, then per-room and per-day lists.
+    - A Share button that shares a text summary only, no photos.
+  - Wording stays neutral: "Not done", never "missed".
+- **App icon (December 23, 2026):** green (#1A7F50) with a white stopwatch and a check mark. It's a placeholder the owner can replace.

@@ -258,13 +258,45 @@ final class AppModel {
     /// Reschedules the next 7 days of reminders from current settings.
     func refreshReminders() async {
         let defaults = UserDefaults.standard
-        let records = store.records()
         await ReminderScheduler.reschedule(
             enabled: defaults.bool(forKey: ReminderScheduler.enabledKey),
             minutes: defaults.object(forKey: ReminderScheduler.minutesKey) as? Int ?? ReminderScheduler.defaultMinutes,
-            nextRoom: suggestedRoom,
-            didResetToday: Insights.didResetToday(finishDates: records.map(\.finishedAt))
+            messages: reminderMessages()
         )
+    }
+
+    /// Reminder text for each of the next 7 days (0 = today).
+    /// With a weekly plan: only planned days, naming the rooms still to do.
+    /// Without one: every day, naming the next room, skipped once a reset is done today.
+    /// Always about the room, never about losing the streak (PLAN.md §9a).
+    func reminderMessages(now: Date = .now, calendar: Calendar = .current) -> [Int: String] {
+        let resets = store.records().map { ($0.room, $0.finishedAt) }
+        let history = PlanStore.history
+        var messages: [Int: String] = [:]
+        let today = calendar.startOfDay(for: now)
+
+        if history.current.isEmpty {
+            let room = String(localized: suggestedRoom.title).lowercased()
+            let text = String(localized: "Got 10 minutes? Your \(room) is up next.")
+            let doneToday = Insights.didResetToday(finishDates: resets.map(\.1), now: now, calendar: calendar)
+            for offset in 0..<7 where !(offset == 0 && doneToday) {
+                messages[offset] = text
+            }
+            return messages
+        }
+
+        for offset in 0..<7 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
+            var rooms = history.current.rooms(on: day, calendar: calendar)
+            if offset == 0 {
+                // Today: only the planned rooms not reset yet.
+                rooms = Insights.dayResult(on: day, history: history, resets: resets, calendar: calendar).notDonePlanned
+            }
+            guard !rooms.isEmpty else { continue }
+            let names = rooms.map { String(localized: $0.title).lowercased() }.formatted(.list(type: .and))
+            messages[offset] = String(localized: "Today's plan: \(names). Got 10 minutes?")
+        }
+        return messages
     }
 }
 
