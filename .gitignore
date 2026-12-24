@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# Xcode user and build files
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+build/
+*.xcresult
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Signing: never commit keys, certificates or profiles
+*.p12
+*.p8
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+
+# Secrets and local config
+.env
+.env.*
+*.xcconfig.local
+Secrets.swift
+.claude/settings.local.json
