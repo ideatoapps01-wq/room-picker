@@ -96,9 +96,14 @@ final class AppModel {
             let suggestion = await suggester.suggest(for: photo, avoiding: recent)
             // Ignore late answers if the user moved on.
             guard !Task.isCancelled, self.session === session, session.stage == .findingJobs else { return }
-            if let suggestion {
+            if let suggestion, let room = session.preferredRoom {
                 // A room chosen from "Up next" wins over the model's guess.
-                begin(room: session.preferredRoom ?? suggestion.room, jobs: suggestion.jobs, source: .photo)
+                begin(room: room, jobs: suggestion.jobs, source: .photo)
+            } else if let suggestion {
+                // Ask the user to confirm the room, with the guess highlighted.
+                session.guessedRoom = suggestion.room
+                session.photoJobs = suggestion.jobs
+                session.stage = .pickRoom
             } else if let room = session.preferredRoom {
                 choose(room)
             } else {
@@ -115,8 +120,15 @@ final class AppModel {
     }
 
     /// Room chosen: pick five jobs from the checklist.
+    /// Room chosen (or confirmed). Jobs from the photo if the model made
+    /// some, since they describe what's in the photo whatever the room is
+    /// called; otherwise five from the room's checklist.
     func choose(_ room: RoomType) {
-        begin(room: room, jobs: Checklist.pick(for: room, avoiding: Set(recentJobs)), source: .checklist)
+        if let photoJobs = session?.photoJobs {
+            begin(room: room, jobs: photoJobs, source: .photo)
+        } else {
+            begin(room: room, jobs: Checklist.pick(for: room, avoiding: Set(recentJobs)), source: .checklist)
+        }
     }
 
     /// Shows the jobs and starts the 10 minutes.

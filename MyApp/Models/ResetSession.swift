@@ -27,6 +27,11 @@ final class ResetSession: Identifiable {
     var room: RoomType?
     /// Set when the reset was started from "Up next": the room is already chosen.
     var preferredRoom: RoomType?
+    /// The room the on-device model guessed from the photo, shown
+    /// highlighted on the room picker for the user to confirm.
+    var guessedRoom: RoomType?
+    /// Jobs the model suggested from the photo, used once the room is confirmed.
+    var photoJobs: [Job]?
     var jobs: [Job] = []
     /// Start and planned end of the 10 minutes.
     var timer: ClosedRange<Date>?

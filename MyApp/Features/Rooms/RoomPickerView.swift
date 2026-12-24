@@ -1,10 +1,14 @@
 import SwiftUI
 
-/// "Which room is this?" Shown after the before photo on the no-AI path.
+/// "Which room is this?" Shown after every before photo (except resets
+/// started from Up next). With Apple Intelligence, the room guessed from
+/// the photo is highlighted so the user just confirms it.
 /// Same layout as the Reset screen: photo on top, then big room tiles.
 struct RoomPickerView: View {
     var photo: UIImage?
     var suggested: RoomType
+    /// True when `suggested` is the model's guess from the photo.
+    var guessedFromPhoto = false
     /// Optional note, e.g. when the photo step fell back to this list.
     var notice: LocalizedStringResource? = nil
     var onPick: (RoomType) -> Void
@@ -27,8 +31,13 @@ struct RoomPickerView: View {
                     }
                     Text("Which room is this?")
                         .font(.largeTitle.bold())
-                    Text("You'll get five quick jobs for it.")
-                        .foregroundStyle(.secondary)
+                    if guessedFromPhoto {
+                        Text("It looks like \(Text(suggested.title).bold()). Tap it to continue, or pick another room.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("You'll get five quick jobs for it.")
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(.horizontal, Theme.Spacing.m)
 
@@ -50,18 +59,28 @@ struct RoomPickerView: View {
     }
 
     private func tile(for room: RoomType) -> some View {
-        Button {
+        let isGuess = guessedFromPhoto && room == suggested
+        return Button {
             onPick(room)
         } label: {
             VStack(alignment: .leading, spacing: Theme.Spacing.s) {
-                Image(systemName: room.symbolName)
-                    .font(.title2)
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
+                HStack {
+                    Image(systemName: room.symbolName)
+                        .font(.title2)
+                        .foregroundStyle(isGuess ? Color.white : Theme.accent)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    if isGuess {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.white)
+                            .accessibilityHidden(true)
+                    }
+                }
                 Spacer(minLength: 0)
                 Text(room.title)
                     .font(.headline)
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(isGuess ? Color.white : Color.primary)
                     .multilineTextAlignment(.leading)
             }
             .padding(.vertical, Theme.Spacing.xs)
@@ -69,13 +88,21 @@ struct RoomPickerView: View {
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.roundedRectangle(radius: 20))
-        .tint(.secondary)
-        .accessibilityHint(room == suggested ? Text("Suggested") : Text(verbatim: ""))
+        .tint(isGuess ? Theme.accent : .secondary)
+        .background(isGuess ? Theme.accent : Color.clear, in: .rect(cornerRadius: 20))
+        .accessibilityHint(isGuess ? Text("Matches your photo") : Text(verbatim: ""))
     }
 }
 
 #Preview {
     NavigationStack {
         RoomPickerView(photo: nil, suggested: .garage, onPick: { _ in }, onCancel: {})
+    }
+}
+
+#Preview("Guessed from photo") {
+    NavigationStack {
+        RoomPickerView(photo: UIImage(named: "SampleRoom"), suggested: .bedroom, guessedFromPhoto: true,
+                       onPick: { _ in }, onCancel: {})
     }
 }

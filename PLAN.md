@@ -258,3 +258,7 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
   - "Up next" and the daily reminder only suggest ticked rooms.
   - Tapping Up next starts a reset for that room: photo first, then jobs. The room picker is skipped.
   - With AI, the jobs come from the photo, but the chosen room wins over the model's guess. Without AI, or if the AI step fails, the room's checklist is used.
+- **Always confirm the room (owner, December 23, 2026):**
+  - With Apple Intelligence, "Take Photo" now always shows "Which room is this?". The room guessed from the photo is filled in green with a check mark.
+  - Tapping any room continues with the jobs from the photo.
+  - Resets started from Up next skip this screen, because the room is already chosen.
