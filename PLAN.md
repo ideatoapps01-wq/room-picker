@@ -274,3 +274,15 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
     - A Share button that shares a text summary only, no photos.
   - Wording stays neutral: "Not done", never "missed".
 - **App icon (December 23, 2026):** green (#1A7F50) with a white stopwatch and a check mark. It's a placeholder the owner can replace.
+- **Release prep (December 24, 2026):**
+  - Unit tests (Swift Testing, `MyAppTests` target, 71 tests) cover:
+    - the daily and plan streak, reports and plan history
+    - Up next
+    - checklist picking, the job safety filter and My Rooms
+  - The tests found a filter bug: "pill" blocked "pillows". Short words like this are now matched as whole words only.
+  - `RELEASE.md` has:
+    - the release checklist for the owner's account
+    - the App Store listing text and review notes
+    - the privacy label answers ("Data Not Collected")
+    - the screenshot list
+  - `docs/privacy.md` is the privacy policy, for GitHub Pages.

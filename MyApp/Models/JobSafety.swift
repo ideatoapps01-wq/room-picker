@@ -19,17 +19,21 @@ enum JobSafety {
         "knife", "knives", "blade", "razor", "needle", "broken", "shard",
         // People and private items
         "person", "people", "face", "child", "baby", "kid", "mail", "letter", "document", "paperwork",
-        "medicine", "medication", "pill", "prescription", "passport", "wallet", "screen",
+        "medicine", "medication", "prescription", "passport", "wallet", "screen",
         // Unkind words
         "gross", "disgusting", "filthy", "lazy", "messy", "pigsty",
     ]
+
+    /// Blocked only as whole words, because as prefixes they'd catch
+    /// harmless words ("pill" would block "pillow").
+    private static let blockedWords: Set<String> = ["pill", "pills"]
 
     /// True if the job is safe to show.
     static func isSafe(_ text: String) -> Bool {
         let words = text.lowercased().split { !$0.isLetter }
         guard (2...maxWords).contains(words.count) else { return false }
         return !words.contains { word in
-            blockedPrefixes.contains { word.hasPrefix($0) }
+            blockedWords.contains(String(word)) || blockedPrefixes.contains { word.hasPrefix($0) }
         }
     }
 
