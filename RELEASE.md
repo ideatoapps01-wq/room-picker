@@ -121,7 +121,7 @@ Everything needed to get version 1.0 onto TestFlight and the App Store. Steps ma
 The policy is in `docs/privacy.md`. The app links to `https://ideatoapps01-wq.github.io/room-picker/privacy`.
 
 **Owner:**
-1. Replace `CONTACT_EMAIL` in `docs/privacy.md` with the email that should get privacy questions.
+1. Contact email in `docs/privacy.md`: ideatoapps01@gmail.com (done).
 2. On GitHub: repo **Settings › Pages** → Source **Deploy from a branch** → Branch **main**, folder **/docs** → Save.
 3. After a minute or two, open the link above and check that it loads.
 

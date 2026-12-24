@@ -38,4 +38,4 @@ If this policy changes, the new version will be posted on this page with a new e
 
 ## Contact
 
-Questions about privacy: CONTACT_EMAIL
+Questions about privacy: [ideatoapps01@gmail.com](mailto:ideatoapps01@gmail.com)
