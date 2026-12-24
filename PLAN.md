@@ -273,7 +273,7 @@ Accounts, cloud sync, social feed, family sharing, Apple Watch, a cleaning produ
     - A bar chart of Done / Not done by day, then per-room and per-day lists.
     - A Share button that shares a text summary only, no photos.
   - Wording stays neutral: "Not done", never "missed".
-- **App icon (December 23, 2026):** green (#1A7F50) with a white stopwatch and a check mark. It's a placeholder the owner can replace.
+- **App icon (owner, December 24, 2026):** "messy → tidy" (B3). Scattered pieces on a darker left half become a neat stack on a lighter right half, on Room Reset green. Chosen after comparing the top cleaning apps' icons (houses, hearts, sparkles, brooms, light blue). Source and notes are in `Design/AppIcon/`.
 - **Release prep (December 24, 2026):**
   - Unit tests (Swift Testing, `MyAppTests` target, 71 tests) cover:
     - the daily and plan streak, reports and plan history
