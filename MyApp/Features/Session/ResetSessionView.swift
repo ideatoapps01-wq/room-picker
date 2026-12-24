@@ -56,7 +56,7 @@ struct ResetSessionView: View {
             case .result:
                 NavigationStack {
                     if let result = model.lastResult {
-                        ResultView(result: result, onDone: { model.close() })
+                        ResultView(result: result, note: model.changeNote, onDone: { model.close() })
                     }
                 }
             }

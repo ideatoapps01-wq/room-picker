@@ -1,4 +1,12 @@
+import SwiftUI
 import UIKit
+
+/// The result screen's note about what visibly improved.
+enum ChangeNote: Equatable {
+    case none
+    case looking
+    case found([String])
+}
 
 /// Runs the reset flow and saves finished resets to `ResetStore`.
 @Observable
@@ -7,6 +15,9 @@ final class AppModel {
     var session: ResetSession?
     /// The reset just finished, shown on the Result screen.
     private(set) var lastResult: ResetResult?
+    /// The kind "what changed" note for the result screen.
+    private(set) var changeNote: ChangeNote = .none
+    private var noteTask: Task<Void, Never>?
 
     let store: ResetStore
     let access = SubscriptionAccess(productIDs: Plans.productIDs)
@@ -43,6 +54,7 @@ final class AppModel {
     }
 
     private let suggester = JobSuggester()
+    private let noticer = ChangeNoticer()
 
     // MARK: Starting
 
@@ -167,6 +179,8 @@ final class AppModel {
     /// Leaves the reset without saving (End, or Cancel before the timer).
     func close() {
         session?.findTask?.cancel()
+        noteTask?.cancel()
+        changeNote = .none
         session = nil
         ReminderScheduler.cancelTimeUp()
     }
@@ -189,12 +203,29 @@ final class AppModel {
         )
         lastResult = result
         session.stage = .result
+        lookForChanges(in: result, jobs: session.jobs.map(\.text))
 
         let jobTexts = session.jobs.map(\.text)
         let source = session.source
         Task {
             await store.save(result, startedAt: timer.lowerBound, jobTexts: jobTexts, source: source)
             await refreshReminders()
+        }
+    }
+
+    /// Asks the on-device model what visibly improved. Shows nothing on
+    /// phones without it, without an after photo, or if it's unsure.
+    private func lookForChanges(in result: ResetResult, jobs: [String]) {
+        noteTask?.cancel()
+        guard let after = result.after, noticer.isAvailable else {
+            changeNote = .none
+            return
+        }
+        changeNote = .looking
+        noteTask = Task {
+            let lines = await noticer.notice(before: result.before, after: after, jobs: jobs)
+            guard !Task.isCancelled, lastResult?.id == result.id else { return }
+            withAnimation { changeNote = lines.map(ChangeNote.found) ?? .none }
         }
     }
 

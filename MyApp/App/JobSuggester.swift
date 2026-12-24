@@ -21,11 +21,16 @@ final class JobSuggester {
     private let logger = Logger(subsystem: "com.ideatoapps.roomreset", category: "JobSuggester")
 
     /// True when this iPhone can turn photos into jobs right now.
-    var isAvailable: Bool {
+    var isAvailable: Bool { Self.canReadPhotos }
+
+    /// True when the on-device model is ready and can read images in this
+    /// language. Shared with `ChangeNoticer`.
+    static var canReadPhotos: Bool {
         #if DEBUG
-        // Lets the simulator and UI tests force the checklist path.
+        // Lets the simulator and UI tests force the no-AI path.
         if ProcessInfo.processInfo.arguments.contains("-forceChecklist") { return false }
         #endif
+        let model = SystemLanguageModel.default
         guard case .available = model.availability else { return false }
         return model.capabilities.contains(.vision) && model.supportsLocale()
     }
